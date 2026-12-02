@@ -1,0 +1,4 @@
+# Standing inbox
+
+Paste n8n node JSON, test notes, and execution IDs here.
+Agents read this file instead of asking for a retype.
