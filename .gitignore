@@ -12,3 +12,9 @@ execution-data/
 customer-data/
 secrets/
 .claude/worktrees/
+
+# Local agent skill copies; keep globals in ~/.agents/skills
+.agents/
+
+skills-lock.json
+
