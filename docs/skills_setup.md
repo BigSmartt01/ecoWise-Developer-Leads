@@ -81,3 +81,41 @@ paths = ["C:/Users/user/skills/marketingskills/skills"]
 When a skill clearly improves a workflow, install it into
 `~/.agents/skills/<name>/` with a `SKILL.md`. Prefer global over project
 copies. Project copies are only for one-off overrides.
+
+## n8n skills (global, installed 2026-12-02)
+
+Source: https://github.com/czlonkowski/n8n-skills (MIT)
+
+All 15 skills live under `~/.agents/skills/` and are symlinked into
+`~/.grok/skills/` and `~/.claude/skills/`:
+
+- `using-n8n-mcp-skills` (router)
+- `n8n-mcp-tools-expert`
+- `n8n-workflow-patterns`
+- `n8n-validation-expert`
+- `n8n-node-configuration`
+- `n8n-expression-syntax`
+- `n8n-code-javascript`
+- `n8n-code-python`
+- `n8n-code-tool`
+- `n8n-error-handling`
+- `n8n-binary-and-data`
+- `n8n-subworkflows`
+- `n8n-agents`
+- `n8n-multi-instance`
+- `n8n-self-hosting`
+
+These pair with Contabo MCP. They teach expressions, patterns, Code nodes,
+and validation. They do not replace project rules in `AGENTS.md`.
+
+## ecoWise project skill (this repo only)
+
+Source doc: `docs/ecowise_automation_architect_SKILL.md`
+
+Installed for agents as:
+
+- `.grok/skills/ecowise-automation-architect/SKILL.md` (committed)
+- `.agents/skills/ecowise-automation-architect/SKILL.md` (local mirror,
+  gitignored with `.agents/`)
+
+Keep it project-local. Do not copy it into `~/.agents/skills`.

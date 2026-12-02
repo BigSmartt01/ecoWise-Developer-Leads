@@ -136,3 +136,15 @@ No em dashes. Keep changelog entries and commit messages plain and specific.
 ## Inbox
 
 `prompt.txt` is the standing inbox for node JSON and test notes.
+
+## Skills for this project
+
+- Project skill: `.grok/skills/ecowise-automation-architect/SKILL.md`
+  (source also in `docs/ecowise_automation_architect_SKILL.md`)
+- Architecture handoff: `docs/ecowise_leads_spec.md`
+- Gap list: `docs/improvements.md`
+- Global n8n pack: `n8n-*` and `using-n8n-mcp-skills` under `~/.agents/skills`
+- Global marketing: `prospecting`, `cold-email`, `product-marketing`, etc.
+
+v1 does not auto-send outreach. Drafts are allowed. Sends need a separate
+human-approved workflow.
