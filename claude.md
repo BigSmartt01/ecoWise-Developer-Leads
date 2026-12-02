@@ -30,3 +30,9 @@ Live pull only. No execution. Canvas unchanged. Version
 `sources` rows 2 through 9 are active. `leads` and `sources_log` were
 header-only at the header read. Twenty base URL is empty and the Twenty
 HTTP node has no credential.
+
+Public repo: https://github.com/BigSmartt01/ecoWise-Developer-Leads
+
+Marketing skills installed globally under `~/.agents/skills`:
+cold-email, copywriting, emails, product-marketing, prospecting, social.
+See `docs/skills_setup.md`. Onboarding Drive folder left untouched.
