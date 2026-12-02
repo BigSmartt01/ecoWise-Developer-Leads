@@ -27,12 +27,18 @@ Climate Finance".
 
 ## Live system
 
-One workflow, inactive. Onboarding is a separate Drive folder and is out of
-scope for this repo.
+Four workflows in the Contabo Leads folder, all inactive. Onboarding is a
+separate Drive folder and is out of scope for this repo.
 
-| Workflow | ID | Nodes | Purpose |
-|---|---|---|---|
-| ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` | 18 | crawl, extract, sheet log. Twenty is stubbed |
+| Workflow | ID | Purpose |
+|---|---|---|
+| ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` | Crawl curated `sources` |
+| ecoWise Lead Research | `1YyoJS2FAwcjM8wT` | Perplexity research → Sheets |
+| ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` | Personalized drafts only |
+| ecoWise Outreach Sender | `GEYU2oVoV0yIO3fZ` | Send approved rows only |
+
+Sheets is the working store (`config` + `leads` + `sources` + `sources_log`).
+Twenty migration waits until lead quality is accepted.
 
 Live version pulled on 2026-12-02: `f8eb037b-5af0-4e5d-aa6b-ff83e2e09f8d`.
 n8n folder `ecoWise Developer Automation` (`BC3nXkEZIRMIxzcx`).

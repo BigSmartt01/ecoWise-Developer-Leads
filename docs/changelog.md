@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-02 — Roadmap lock, Sheets contract, research + draft + sender scaffolds
+
+- Locked Contabo stack, Sheets-first, onboarding untouched, no architect-only
+  default, build-without-test when free credentials are missing.
+- Added workbook `config` tab and Twenty-ready `leads` columns Q–AJ.
+- Wrote `docs/data_contract.md`, `prompts/lead_research_system.md`,
+  `templates/outreach_email.html`.
+- Created Contabo workflows in Leads folder (all inactive, untested):
+  - `ecoWise Lead Research` `1YyoJS2FAwcjM8wT` (needs Perplexity credential)
+  - `ecoWise Draft Outreach` `lZO2wvNWYDfYmglg`
+  - `ecoWise Outreach Sender` `GEYU2oVoV0yIO3fZ`
+- Documented Maps as a later separate channel and email-verification gate.
+
 ## 2026-12-02 — Repository scaffold from the live canvas
 
 - Built this folder on the Business Leads Scraper pattern: AGENTS, README,

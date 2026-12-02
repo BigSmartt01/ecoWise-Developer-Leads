@@ -36,3 +36,10 @@ Public repo: https://github.com/BigSmartt01/ecoWise-Developer-Leads
 Marketing skills installed globally under `~/.agents/skills`:
 cold-email, copywriting, emails, product-marketing, prospecting, social.
 See `docs/skills_setup.md`. Onboarding Drive folder left untouched.
+
+### Later same day — roadmap + scaffolds
+
+Built Contabo workflows (inactive, not executed): Lead Research
+`1YyoJS2FAwcjM8wT`, Draft Outreach `lZO2wvNWYDfYmglg`, Outreach Sender
+`GEYU2oVoV0yIO3fZ`. Added `config` tab and Twenty-ready lead columns.
+Perplexity credential missing on instance; research path not tested.

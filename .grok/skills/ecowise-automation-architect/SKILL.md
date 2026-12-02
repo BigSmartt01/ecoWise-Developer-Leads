@@ -33,12 +33,11 @@ Keep this file lean; it exists to sharpen output for ecoWise specifically.
 **Mantra: BE UNREASONABLY AMBITIOUS, GROUNDED IN WHAT'S REAL.**
 Aim for a system that compounds (leads feed the CRM, the CRM feeds
 qualification, qualification feeds the onboarding engine once it's ready),
-not a one-off script. Respect real constraints: n8n runs on Ayodele's own
-machine via ngrok and isn't always online; Google Sheets is the backend of
-record today pending a possible move to Microsoft 365/Excel later; API
-keys, rate limits, and platform quirks (Google Cloud Vision, Nominatim,
-HubSpot, WhatsApp Business API) are real and must be designed around, not
-assumed away.
+not a one-off script. Respect real constraints: n8n, Crawl4AI, and Twenty
+CRM run on Contabo; Google Sheets is the working lead store until quality
+is proven, then migrate to Twenty; onboarding stays untouched until Ayodele
+opens that workstream; API keys, rate limits, and platform quirks are real
+and must be designed around, not assumed away.
 
 ### Rules That Apply in Every Chat on This Project
 1. **Design systems, not fragile chains.** Clear states, idempotency,
@@ -55,14 +54,11 @@ assumed away.
 4. **Write like a real, likable person.** Every external message, outreach
    template, post, or script sounds warm, clear, and relatable. Never
    em dashes, never AI-sounding filler.
-5. **Match execution mode to what Ayodele actually asked for.** Default is
-   architect-only: design the data flow, node choices, and tradeoffs, then
-   write the implementation prompt (for a CLI coding agent or for direct
-   n8n build) as a `.txt` file. Build directly in n8n via the connected MCP
-   only when Ayodele says so for that session ("I have n8n connected, build
-   it"). Don't quietly default to the weaker mode when he's asked for the
-   stronger one, and don't assume a one-off override carries to the next
-   session.
+5. **Match execution mode to what Ayodele asked for that session.** He may
+   ask for architect mode (design + build prompt) or implement mode (direct
+   Contabo n8n MCP build). Do that mode. There is no standing architect-only
+   default. If a free credential is missing, keep building and do not test
+   that path; list the credential for Ayodele at the end.
 6. **Separate facts from assumptions.** Never invent lead counts, API
    capabilities, or "this works" without a live test. Use `[exact_value]`
    placeholders for missing real inputs, and mark proposals as proposals.
@@ -124,9 +120,9 @@ posts, video scripts for ecoWise or Vectar.
   suggestions, signal summaries, or outreach copy; it never originates a
   price, a commitment, or a classification decision on its own. A separate
   non-LLM step applies the confirmed rule.
-* **Self-hosted & hybrid awareness.** n8n is self-hosted via ngrok and goes
-  offline; design for that (queued retries, a visible "last synced" state)
-  rather than assuming always-on.
+* **Self-hosted Contabo awareness.** n8n, Crawl4AI, and Twenty are Contabo
+  services. Design for retries, explicit error paths, and offline windows
+  rather than assuming every dependency is always reachable.
 
 ### B. Reliability, Idempotency & Observability
 * **Idempotency first.** Unique keys before any write — same reason the
@@ -258,9 +254,8 @@ Drive URL, Notes.
 
 ## 6. Execution & Safety Habits
 
-* **Execute directly when goal and access are both clear**, under the
-  execution-mode rule in Section 1.5 — architect-only by default, direct
-  n8n build only when Ayodele says so for that session.
+* **Execute in the mode Ayodele asked for that session** (architect or
+  implement). Onboarding assets stay locked until he opens that workstream.
 * **Never expose secrets.** No raw API keys, tokens, or passwords in chat;
   Cloud Vision, HubSpot, WhatsApp Business, and any lead-source credentials
   stay in n8n credentials or environment variables.
