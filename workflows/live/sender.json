@@ -1,902 +1,877 @@
 {
- "id": "QYQXdFKp4X1vGOyL",
- "name": "ecoWise Outreach Sender",
- "active": false,
- "isArchived": false,
- "versionId": "0e558541-5c3e-4637-93f8-6ecc8c1bb5db",
- "activeVersionId": null,
- "triggerCount": 0,
- "nodeCount": 17,
- "createdAt": "2026-12-03T00:26:40.664Z",
- "updatedAt": "2026-12-03T04:32:19.406Z",
- "settings": {
-  "executionOrder": "v1",
-  "availableInMCP": true,
-  "binaryMode": "separate"
- },
- "tags": [],
- "parentFolderId": "BC3nXkEZIRMIxzcx",
- "description": "Sends only approved_to_send=TRUE rows via Gmail. QuickEmailVerification gate when config.email_verification_enabled=TRUE.",
- "scopes": [
-  "execution:delete",
-  "execution:list",
-  "execution:read",
-  "execution:reveal",
-  "workflow:create",
-  "workflow:delete",
-  "workflow:disableRedaction",
-  "workflow:enableRedaction",
-  "workflow:execute",
-  "workflow:execute-chat",
-  "workflow:export",
-  "workflow:import",
-  "workflow:list",
-  "workflow:move",
-  "workflow:publish",
-  "workflow:read",
-  "workflow:share",
-  "workflow:unpublish",
-  "workflow:unshare",
-  "workflow:update"
- ],
- "canExecute": true,
- "connections": {
-  "Send Approved Outreach": {
-   "main": [
-    [
-     {
-      "node": "Read Config",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Read Config": {
-   "main": [
-    [
-     {
-      "node": "Read Leads For Send",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Read Leads For Send": {
-   "main": [
-    [
-     {
-      "node": "Select Approved Unsent",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Select Approved Unsent": {
-   "main": [
-    [
-     {
-      "node": "Loop Approved",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Any Approved?": {
-   "main": [
-    [
-     {
-      "node": "Needs QEV Verify?",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    [
-     {
-      "node": "Loop Approved",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Needs QEV Verify?": {
-   "main": [
-    [
-     {
-      "node": "QuickEmailVerification",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    [
-     {
-      "node": "Email OK Skip Verify?",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "QuickEmailVerification": {
-   "main": [
-    [
-     {
-      "node": "Map QEV Result",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Map QEV Result": {
-   "main": [
-    [
-     {
-      "node": "Write Email Status",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Write Email Status": {
-   "main": [
-    [
-     {
-      "node": "Email OK After Verify?",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Email OK After Verify?": {
-   "main": [
-    [
-     {
-      "node": "Send After Verify",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    [
-     {
-      "node": "Loop Approved",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Send After Verify": {
-   "main": [
-    [
-     {
-      "node": "Mark Sent After Verify",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Mark Sent After Verify": {
-   "main": [
-    [
-     {
-      "node": "Loop Approved",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Loop Approved": {
-   "main": [
-    [
-     {
-      "node": "Sender Complete",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    [
-     {
-      "node": "Any Approved?",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Email OK Skip Verify?": {
-   "main": [
-    [
-     {
-      "node": "Send Skip Verify",
-      "type": "main",
-      "index": 0
-     }
-    ],
-    [
-     {
-      "node": "Loop Approved",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Send Skip Verify": {
-   "main": [
-    [
-     {
-      "node": "Mark Sent Skip Verify",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Mark Sent Skip Verify": {
-   "main": [
-    [
-     {
-      "node": "Loop Approved",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  }
- },
- "nodes": [
-  {
-   "parameters": {},
-   "id": "0a0f4d0c-b574-40b6-b4fb-a3325c7cd09c",
-   "name": "Send Approved Outreach",
-   "type": "n8n-nodes-base.manualTrigger",
-   "typeVersion": 1,
-   "position": [
-    0,
-    528
-   ]
-  },
-  {
-   "parameters": {
-    "documentId": {
-     "__rl": true,
-     "mode": "id",
-     "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+  "name": "ecoWise Outreach Sender",
+  "active": false,
+  "description": "Sends only approved_to_send=TRUE rows via Gmail. QuickEmailVerification gate when config.email_verification_enabled=TRUE.",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "0a0f4d0c-b574-40b6-b4fb-a3325c7cd09c",
+      "name": "Send Approved Outreach",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        528
+      ]
     },
-    "sheetName": {
-     "__rl": true,
-     "mode": "name",
-     "value": "config"
-    },
-    "options": {}
-   },
-   "id": "6b1b5e8e-326c-4056-91b7-ad968f413bb8",
-   "name": "Read Config",
-   "type": "n8n-nodes-base.googleSheets",
-   "typeVersion": 4.7,
-   "position": [
-    288,
-    672
-   ],
-   "executeOnce": true,
-   "credentials": {
-    "googleSheetsOAuth2Api": {
-     "id": "vBYGqwZZrVR1UbAV",
-     "name": "Google Sheets account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "documentId": {
-     "__rl": true,
-     "mode": "id",
-     "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
-    },
-    "sheetName": {
-     "__rl": true,
-     "mode": "name",
-     "value": "leads"
-    },
-    "options": {}
-   },
-   "id": "3d51598f-9a17-448f-9772-92e6ef257faf",
-   "name": "Read Leads For Send",
-   "type": "n8n-nodes-base.googleSheets",
-   "typeVersion": 4.7,
-   "position": [
-    512,
-    672
-   ],
-   "executeOnce": true,
-   "credentials": {
-    "googleSheetsOAuth2Api": {
-     "id": "vBYGqwZZrVR1UbAV",
-     "name": "Google Sheets account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "jsCode": "// Why Code: pick approved unsent rows; mark whether live QEV verify is needed.\nconst cfgRows = $('Read Config').all().map(i => i.json);\nconst cfg = {};\nfor (const r of cfgRows) {\n  const k = String(r.key || '').trim();\n  if (!k || k === 'key') continue;\n  cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.sender_enabled || 'FALSE').toUpperCase() !== 'TRUE') {\n  return [{ json: { _empty: true, notes: 'sender_enabled=FALSE' } }];\n}\nconst verifyOn = String(cfg.email_verification_enabled || 'FALSE').toUpperCase() === 'TRUE';\nconst rows = $input.all().map(i => i.json);\nconst out = [];\nfor (const r of rows) {\n  if (String(r.approved_to_send || '').toUpperCase() !== 'TRUE') continue;\n  if (String(r.outreach_status || '').toLowerCase() === 'sent') continue;\n  const email = String(r.public_email || '').trim();\n  const subject = String(r.draft_subject || '').trim();\n  const html = String(r.draft_body_html || r.draft_body_text || '').trim();\n  if (!email || !subject || !html) continue;\n  const status = String(r.email_status || 'unverified').toLowerCase();\n  const alreadyOk = status === 'valid' || status === 'catch_all_ok';\n  if (verifyOn && (status === 'invalid' || status === 'rejected')) continue;\n  out.push({\n    json: {\n      ...r,\n      _verify_on: verifyOn,\n      _needs_verify: verifyOn && !alreadyOk,\n      _from_name: cfg.draft_from_name || 'ecoWise by Vectar',\n      _reply_to: cfg.draft_reply_to || 'support@vectar.io'\n    }\n  });\n}\nreturn out.slice(0, 10);"
-   },
-   "id": "df812442-c0b2-4a9c-a3e7-a7d6bff5c70f",
-   "name": "Select Approved Unsent",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    736,
-    672
-   ]
-  },
-  {
-   "parameters": {
-    "assignments": {
-     "assignments": [
-      {
-       "id": "done",
-       "name": "done",
-       "type": "boolean",
-       "value": true
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "config"
+        },
+        "options": {}
+      },
+      "id": "6b1b5e8e-326c-4056-91b7-ad968f413bb8",
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        288,
+        672
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
       }
-     ]
     },
-    "options": {}
-   },
-   "id": "1c9c9793-16ba-47db-9c32-e4a2225e0672",
-   "name": "Sender Complete",
-   "type": "n8n-nodes-base.set",
-   "typeVersion": 3.4,
-   "position": [
-    976,
-    0
-   ]
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": true,
-      "leftValue": "",
-      "typeValidation": "loose",
-      "version": 1
-     },
-     "combinator": "and",
-     "conditions": [
-      {
-       "leftValue": "={{ $json.public_email }}",
-       "operator": {
-        "type": "string",
-        "operation": "notEmpty"
-       },
-       "rightValue": ""
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "options": {}
+      },
+      "id": "3d51598f-9a17-448f-9772-92e6ef257faf",
+      "name": "Read Leads For Send",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        512,
+        672
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
       }
-     ]
     },
-    "options": {}
-   },
-   "id": "d86e5c40-a740-4bce-9dac-516c908fff8f",
-   "name": "Any Approved?",
-   "type": "n8n-nodes-base.if",
-   "typeVersion": 2.2,
-   "position": [
-    976,
-    192
-   ]
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": true,
-      "leftValue": "",
-      "typeValidation": "loose",
-      "version": 1
-     },
-     "combinator": "and",
-     "conditions": [
-      {
-       "leftValue": "={{ $json._needs_verify }}",
-       "operator": {
-        "type": "boolean",
-        "operation": "true"
-       },
-       "rightValue": ""
+    {
+      "parameters": {
+        "jsCode": "// Why Code: pick approved unsent rows; mark whether live QEV verify is needed.\nconst cfgRows = $('Read Config').all().map(i => i.json);\nconst cfg = {};\nfor (const r of cfgRows) {\n  const k = String(r.key || '').trim();\n  if (!k || k === 'key') continue;\n  cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.sender_enabled || 'FALSE').toUpperCase() !== 'TRUE') {\n  return [{ json: { _empty: true, notes: 'sender_enabled=FALSE' } }];\n}\nconst verifyOn = String(cfg.email_verification_enabled || 'FALSE').toUpperCase() === 'TRUE';\nconst rows = $input.all().map(i => i.json);\nconst out = [];\nfor (const r of rows) {\n  if (String(r.approved_to_send || '').toUpperCase() !== 'TRUE') continue;\n  if (String(r.outreach_status || '').toLowerCase() === 'sent') continue;\n  const email = String(r.public_email || '').trim();\n  const subject = String(r.draft_subject || '').trim();\n  const html = String(r.draft_body_html || r.draft_body_text || '').trim();\n  if (!email || !subject || !html) continue;\n  const status = String(r.email_status || 'unverified').toLowerCase();\n  const alreadyOk = status === 'valid' || status === 'catch_all_ok';\n  if (verifyOn && (status === 'invalid' || status === 'rejected')) continue;\n  out.push({\n    json: {\n      ...r,\n      _verify_on: verifyOn,\n      _needs_verify: verifyOn && !alreadyOk,\n      _from_name: cfg.draft_from_name || 'ecoWise by Vectar',\n      _reply_to: cfg.draft_reply_to || 'support@vectar.io'\n    }\n  });\n}\nreturn out.slice(0, 10);"
+      },
+      "id": "df812442-c0b2-4a9c-a3e7-a7d6bff5c70f",
+      "name": "Select Approved Unsent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "done",
+              "name": "done",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1c9c9793-16ba-47db-9c32-e4a2225e0672",
+      "name": "Sender Complete",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        976,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.public_email }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d86e5c40-a740-4bce-9dac-516c908fff8f",
+      "name": "Any Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json._needs_verify }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a85eab9f-35e3-4bfb-badf-e2f0777d587b",
+      "name": "Needs QEV Verify?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.quickemailverification.com/v1/verify?email=' + encodeURIComponent($json.public_email) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "4ab18c68-9735-48bb-8db3-15c88dbe8f4f",
+      "name": "QuickEmailVerification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1424,
+        96
+      ],
+      "notes": "Why HTTP: QuickEmailVerification REST. Create httpTemplatedCustomAuth named QuickEmailVerification API with query apikey={{api_key}}. Or set Contabo env QUICK_EMAIL_VERIFICATION_API_KEY. Do not put the raw key in git.",
+      "credentials": {
+        "httpQueryAuth": {
+          "name": "QuickEmailVerification API Key"
+        }
       }
-     ]
     },
-    "options": {}
-   },
-   "id": "a85eab9f-35e3-4bfb-badf-e2f0777d587b",
-   "name": "Needs QEV Verify?",
-   "type": "n8n-nodes-base.if",
-   "typeVersion": 2.2,
-   "position": [
-    1200,
-    192
-   ]
-  },
-  {
-   "parameters": {
-    "url": "={{ 'https://api.quickemailverification.com/v1/verify?email=' + encodeURIComponent($json.public_email) }}",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpQueryAuth",
-    "options": {
-     "timeout": 30000
-    }
-   },
-   "id": "4ab18c68-9735-48bb-8db3-15c88dbe8f4f",
-   "name": "QuickEmailVerification",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.5,
-   "position": [
-    1424,
-    96
-   ],
-   "notes": "Why HTTP: QuickEmailVerification REST. Create httpTemplatedCustomAuth named QuickEmailVerification API with query apikey={{api_key}}. Or set Contabo env QUICK_EMAIL_VERIFICATION_API_KEY. Do not put the raw key in git.",
-   "credentials": {
-    "httpQueryAuth": {
-     "id": "2FY02tyvOvdjXZxk",
-     "name": "QuickEmailVerification API Key"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "jsCode": "// Why Code: normalize QuickEmailVerification result onto the lead row.\nconst lead = $('Needs QEV Verify?').item.json;\nconst res = $input.first().json || {};\nconst raw = String(res.result || res.status || '').toLowerCase();\nlet email_status = 'unknown';\nif (raw === 'valid') email_status = 'valid';\nelse if (raw === 'invalid') email_status = 'invalid';\nelse if (raw === 'unknown') email_status = 'unknown';\nelse if (String(res.disposable || '').toLowerCase() === 'true') email_status = 'invalid';\nelse if (String(res.accept_all || res.acceptAll || '').toLowerCase() === 'true') email_status = 'catch_all_ok';\nconst safe = String(res.safe_to_send || res.safeToSend || '').toLowerCase();\nif (safe === 'true' && email_status === 'unknown') email_status = 'valid';\nif (safe === 'false' && email_status === 'valid') email_status = 'invalid';\nreturn [{\n  json: {\n    ...lead,\n    email_status,\n    email_checked_at: new Date().toISOString(),\n    _qev_result: raw,\n    _qev_reason: String(res.reason || res.message || '')\n  }\n}];"
-   },
-   "id": "3f95960c-9c95-4be2-91c1-332e783a65f8",
-   "name": "Map QEV Result",
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    1648,
-    96
-   ]
-  },
-  {
-   "parameters": {
-    "operation": "appendOrUpdate",
-    "documentId": {
-     "__rl": true,
-     "mode": "id",
-     "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+    {
+      "parameters": {
+        "jsCode": "// Why Code: normalize QuickEmailVerification result onto the lead row.\nconst lead = $('Needs QEV Verify?').item.json;\nconst res = $input.first().json || {};\nconst raw = String(res.result || res.status || '').toLowerCase();\nlet email_status = 'unknown';\nif (raw === 'valid') email_status = 'valid';\nelse if (raw === 'invalid') email_status = 'invalid';\nelse if (raw === 'unknown') email_status = 'unknown';\nelse if (String(res.disposable || '').toLowerCase() === 'true') email_status = 'invalid';\nelse if (String(res.accept_all || res.acceptAll || '').toLowerCase() === 'true') email_status = 'catch_all_ok';\nconst safe = String(res.safe_to_send || res.safeToSend || '').toLowerCase();\nif (safe === 'true' && email_status === 'unknown') email_status = 'valid';\nif (safe === 'false' && email_status === 'valid') email_status = 'invalid';\nreturn [{\n  json: {\n    ...lead,\n    email_status,\n    email_checked_at: new Date().toISOString(),\n    _qev_result: raw,\n    _qev_reason: String(res.reason || res.message || '')\n  }\n}];"
+      },
+      "id": "3f95960c-9c95-4be2-91c1-332e783a65f8",
+      "name": "Map QEV Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        96
+      ]
     },
-    "sheetName": {
-     "__rl": true,
-     "mode": "name",
-     "value": "leads"
-    },
-    "columns": {
-     "mappingMode": "defineBelow",
-     "matchingColumns": [
-      "organization_name",
-      "source_url"
-     ],
-     "value": {
-      "organization_name": "={{ $json.organization_name }}",
-      "source_url": "={{ $json.source_url }}",
-      "email_status": "={{ $json.email_status }}",
-      "email_checked_at": "={{ $json.email_checked_at }}"
-     },
-     "schema": [
-      {
-       "id": "organization_name",
-       "displayName": "organization_name",
-       "type": "string",
-       "canBeUsedToMatch": true
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "organization_name": "={{ $json.organization_name }}",
+            "source_url": "={{ $json.source_url }}",
+            "email_status": "={{ $json.email_status }}",
+            "email_checked_at": "={{ $json.email_checked_at }}"
+          },
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "organization_name",
+              "displayName": "organization_name",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_status",
+              "displayName": "email_status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_checked_at",
+              "displayName": "email_checked_at",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
       },
-      {
-       "id": "source_url",
-       "displayName": "source_url",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "email_status",
-       "displayName": "email_status",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "email_checked_at",
-       "displayName": "email_checked_at",
-       "type": "string",
-       "canBeUsedToMatch": true
+      "id": "a4ed9145-ff62-468a-80b3-1cc6a32a7096",
+      "name": "Write Email Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1872,
+        96
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
       }
-     ]
     },
-    "options": {
-     "cellFormat": "USER_ENTERED"
-    }
-   },
-   "id": "a4ed9145-ff62-468a-80b3-1cc6a32a7096",
-   "name": "Write Email Status",
-   "type": "n8n-nodes-base.googleSheets",
-   "typeVersion": 4.7,
-   "position": [
-    1872,
-    96
-   ],
-   "credentials": {
-    "googleSheetsOAuth2Api": {
-     "id": "vBYGqwZZrVR1UbAV",
-     "name": "Google Sheets account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": false,
-      "leftValue": "",
-      "typeValidation": "loose",
-      "version": 1
-     },
-     "combinator": "or",
-     "conditions": [
-      {
-       "leftValue": "={{ $json.email_status }}",
-       "operator": {
-        "type": "string",
-        "operation": "equals"
-       },
-       "rightValue": "valid"
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.email_status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "valid"
+            },
+            {
+              "leftValue": "={{ $json.email_status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "catch_all_ok"
+            },
+            {
+              "leftValue": "={{ $json._verify_on }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              },
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
       },
-      {
-       "leftValue": "={{ $json.email_status }}",
-       "operator": {
-        "type": "string",
-        "operation": "equals"
-       },
-       "rightValue": "catch_all_ok"
+      "id": "8fcd8cf7-d65d-4dbb-a265-3e0962039274",
+      "name": "Email OK After Verify?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2096,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.public_email }}",
+        "subject": "={{ $json.draft_subject }}",
+        "message": "={{ $json.draft_body_html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $json._from_name }}",
+          "replyTo": "={{ $json._reply_to }}"
+        }
       },
-      {
-       "leftValue": "={{ $json._verify_on }}",
-       "operator": {
-        "type": "boolean",
-        "operation": "false"
-       },
-       "rightValue": ""
+      "id": "437cb85a-6ece-4444-bb27-399203a9f275",
+      "name": "Send After Verify",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2320,
+        96
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
       }
-     ]
     },
-    "options": {}
-   },
-   "id": "8fcd8cf7-d65d-4dbb-a265-3e0962039274",
-   "name": "Email OK After Verify?",
-   "type": "n8n-nodes-base.if",
-   "typeVersion": 2.2,
-   "position": [
-    2096,
-    96
-   ]
-  },
-  {
-   "parameters": {
-    "sendTo": "={{ $json.public_email }}",
-    "subject": "={{ $json.draft_subject }}",
-    "message": "={{ $json.draft_body_html }}",
-    "options": {
-     "appendAttribution": false,
-     "senderName": "={{ $json._from_name }}",
-     "replyTo": "={{ $json._reply_to }}"
-    }
-   },
-   "id": "437cb85a-6ece-4444-bb27-399203a9f275",
-   "name": "Send After Verify",
-   "type": "n8n-nodes-base.gmail",
-   "typeVersion": 2.2,
-   "position": [
-    2320,
-    96
-   ],
-   "webhookId": "3a387f0f-a780-4b0b-9d04-9886fb11531a",
-   "credentials": {
-    "gmailOAuth2": {
-     "id": "U5DD9YbGCER7pVwP",
-     "name": "Gmail account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "operation": "appendOrUpdate",
-    "documentId": {
-     "__rl": true,
-     "mode": "id",
-     "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
-    },
-    "sheetName": {
-     "__rl": true,
-     "mode": "name",
-     "value": "leads"
-    },
-    "columns": {
-     "mappingMode": "defineBelow",
-     "matchingColumns": [
-      "organization_name",
-      "source_url"
-     ],
-     "value": {
-      "organization_name": "={{ $json.organization_name }}",
-      "source_url": "={{ $json.source_url }}",
-      "outreach_status": "Sent",
-      "sent_at": "={{ $now.toISO() }}",
-      "approved_to_send": "FALSE",
-      "email_status": "={{ $json.email_status }}",
-      "email_checked_at": "={{ $json.email_checked_at || $now.toISO() }}"
-     },
-     "schema": [
-      {
-       "id": "organization_name",
-       "displayName": "organization_name",
-       "type": "string",
-       "canBeUsedToMatch": true
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "organization_name": "={{ $json.organization_name }}",
+            "source_url": "={{ $json.source_url }}",
+            "outreach_status": "Sent",
+            "sent_at": "={{ $now.toISO() }}",
+            "approved_to_send": "FALSE",
+            "email_status": "={{ $json.email_status }}",
+            "email_checked_at": "={{ $json.email_checked_at || $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "organization_name",
+              "displayName": "organization_name",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outreach_status",
+              "displayName": "outreach_status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_to_send",
+              "displayName": "approved_to_send",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_status",
+              "displayName": "email_status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_checked_at",
+              "displayName": "email_checked_at",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
       },
-      {
-       "id": "source_url",
-       "displayName": "source_url",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "outreach_status",
-       "displayName": "outreach_status",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "sent_at",
-       "displayName": "sent_at",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "approved_to_send",
-       "displayName": "approved_to_send",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "email_status",
-       "displayName": "email_status",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "email_checked_at",
-       "displayName": "email_checked_at",
-       "type": "string",
-       "canBeUsedToMatch": true
+      "id": "264c2c7e-ee1a-4997-9508-80d5f9f1a1b5",
+      "name": "Mark Sent After Verify",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2544,
+        272
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
       }
-     ]
     },
-    "options": {
-     "cellFormat": "USER_ENTERED"
-    }
-   },
-   "id": "264c2c7e-ee1a-4997-9508-80d5f9f1a1b5",
-   "name": "Mark Sent After Verify",
-   "type": "n8n-nodes-base.googleSheets",
-   "typeVersion": 4.7,
-   "position": [
-    2544,
-    272
-   ],
-   "credentials": {
-    "googleSheetsOAuth2Api": {
-     "id": "vBYGqwZZrVR1UbAV",
-     "name": "Google Sheets account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "options": {}
-   },
-   "id": "ead07190-7ae6-41c5-80c7-6fe184283dd9",
-   "name": "Loop Approved",
-   "type": "n8n-nodes-base.splitInBatches",
-   "typeVersion": 3,
-   "position": [
-    752,
-    528
-   ]
-  },
-  {
-   "parameters": {
-    "conditions": {
-     "options": {
-      "caseSensitive": false,
-      "leftValue": "",
-      "typeValidation": "loose",
-      "version": 1
-     },
-     "combinator": "or",
-     "conditions": [
-      {
-       "leftValue": "={{ $json.email_status }}",
-       "operator": {
-        "type": "string",
-        "operation": "equals"
-       },
-       "rightValue": "valid"
+    {
+      "parameters": {
+        "options": {}
       },
-      {
-       "leftValue": "={{ $json.email_status }}",
-       "operator": {
-        "type": "string",
-        "operation": "equals"
-       },
-       "rightValue": "catch_all_ok"
+      "id": "ead07190-7ae6-41c5-80c7-6fe184283dd9",
+      "name": "Loop Approved",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        752,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.email_status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "valid"
+            },
+            {
+              "leftValue": "={{ $json.email_status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "catch_all_ok"
+            },
+            {
+              "leftValue": "={{ $json._verify_on }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              },
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
       },
-      {
-       "leftValue": "={{ $json._verify_on }}",
-       "operator": {
-        "type": "boolean",
-        "operation": "false"
-       },
-       "rightValue": ""
+      "id": "40c380c6-fb14-4e3e-abc2-ee1a6e65da42",
+      "name": "Email OK Skip Verify?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.public_email }}",
+        "subject": "={{ $json.draft_subject }}",
+        "message": "={{ $json.draft_body_html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $json._from_name }}",
+          "replyTo": "={{ $json._reply_to }}"
+        }
+      },
+      "id": "2969e37e-30f1-4a70-b0b2-3b0c8288eb25",
+      "name": "Send Skip Verify",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1648,
+        288
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
       }
-     ]
     },
-    "options": {}
-   },
-   "id": "40c380c6-fb14-4e3e-abc2-ee1a6e65da42",
-   "name": "Email OK Skip Verify?",
-   "type": "n8n-nodes-base.if",
-   "typeVersion": 2.2,
-   "position": [
-    1424,
-    288
-   ]
-  },
-  {
-   "parameters": {
-    "sendTo": "={{ $json.public_email }}",
-    "subject": "={{ $json.draft_subject }}",
-    "message": "={{ $json.draft_body_html }}",
-    "options": {
-     "appendAttribution": false,
-     "senderName": "={{ $json._from_name }}",
-     "replyTo": "={{ $json._reply_to }}"
-    }
-   },
-   "id": "2969e37e-30f1-4a70-b0b2-3b0c8288eb25",
-   "name": "Send Skip Verify",
-   "type": "n8n-nodes-base.gmail",
-   "typeVersion": 2.2,
-   "position": [
-    1648,
-    288
-   ],
-   "webhookId": "6b7b7f08-f90d-479d-a94e-f04998f47e47",
-   "credentials": {
-    "gmailOAuth2": {
-     "id": "U5DD9YbGCER7pVwP",
-     "name": "Gmail account"
-    }
-   }
-  },
-  {
-   "parameters": {
-    "operation": "appendOrUpdate",
-    "documentId": {
-     "__rl": true,
-     "mode": "id",
-     "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
-    },
-    "sheetName": {
-     "__rl": true,
-     "mode": "name",
-     "value": "leads"
-    },
-    "columns": {
-     "mappingMode": "defineBelow",
-     "matchingColumns": [
-      "organization_name",
-      "source_url"
-     ],
-     "value": {
-      "organization_name": "={{ $json.organization_name }}",
-      "source_url": "={{ $json.source_url }}",
-      "outreach_status": "Sent",
-      "sent_at": "={{ $now.toISO() }}",
-      "approved_to_send": "FALSE",
-      "email_status": "={{ $json.email_status }}",
-      "email_checked_at": "={{ $json.email_checked_at || $now.toISO() }}"
-     },
-     "schema": [
-      {
-       "id": "organization_name",
-       "displayName": "organization_name",
-       "type": "string",
-       "canBeUsedToMatch": true
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "organization_name": "={{ $json.organization_name }}",
+            "source_url": "={{ $json.source_url }}",
+            "outreach_status": "Sent",
+            "sent_at": "={{ $now.toISO() }}",
+            "approved_to_send": "FALSE",
+            "email_status": "={{ $json.email_status }}",
+            "email_checked_at": "={{ $json.email_checked_at || $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "organization_name",
+              "displayName": "organization_name",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outreach_status",
+              "displayName": "outreach_status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_to_send",
+              "displayName": "approved_to_send",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_status",
+              "displayName": "email_status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_checked_at",
+              "displayName": "email_checked_at",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
       },
-      {
-       "id": "source_url",
-       "displayName": "source_url",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "outreach_status",
-       "displayName": "outreach_status",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "sent_at",
-       "displayName": "sent_at",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "approved_to_send",
-       "displayName": "approved_to_send",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "email_status",
-       "displayName": "email_status",
-       "type": "string",
-       "canBeUsedToMatch": true
-      },
-      {
-       "id": "email_checked_at",
-       "displayName": "email_checked_at",
-       "type": "string",
-       "canBeUsedToMatch": true
+      "id": "358b0166-ebed-471f-87c8-c68595ea7809",
+      "name": "Mark Sent Skip Verify",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1872,
+        288
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
       }
-     ]
+    }
+  ],
+  "connections": {
+    "Send Approved Outreach": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
-    "options": {
-     "cellFormat": "USER_ENTERED"
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Read Leads For Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads For Send": {
+      "main": [
+        [
+          {
+            "node": "Select Approved Unsent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Approved Unsent": {
+      "main": [
+        [
+          {
+            "node": "Loop Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Approved?": {
+      "main": [
+        [
+          {
+            "node": "Needs QEV Verify?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs QEV Verify?": {
+      "main": [
+        [
+          {
+            "node": "QuickEmailVerification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email OK Skip Verify?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QuickEmailVerification": {
+      "main": [
+        [
+          {
+            "node": "Map QEV Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map QEV Result": {
+      "main": [
+        [
+          {
+            "node": "Write Email Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Email Status": {
+      "main": [
+        [
+          {
+            "node": "Email OK After Verify?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email OK After Verify?": {
+      "main": [
+        [
+          {
+            "node": "Send After Verify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send After Verify": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent After Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent After Verify": {
+      "main": [
+        [
+          {
+            "node": "Loop Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Approved": {
+      "main": [
+        [
+          {
+            "node": "Sender Complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Any Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email OK Skip Verify?": {
+      "main": [
+        [
+          {
+            "node": "Send Skip Verify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Skip Verify": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent Skip Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent Skip Verify": {
+      "main": [
+        [
+          {
+            "node": "Loop Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
-   },
-   "id": "358b0166-ebed-471f-87c8-c68595ea7809",
-   "name": "Mark Sent Skip Verify",
-   "type": "n8n-nodes-base.googleSheets",
-   "typeVersion": 4.7,
-   "position": [
-    1872,
-    288
-   ],
-   "credentials": {
-    "googleSheetsOAuth2Api": {
-     "id": "vBYGqwZZrVR1UbAV",
-     "name": "Google Sheets account"
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "cca5368f-902a-4cd8-8d80-b3e7c6bee934",
+      "name": "Load",
+      "nodeNames": [
+        "Read Config",
+        "Read Leads For Send",
+        "Select Approved Unsent"
+      ],
+      "description": "Approved unsent queue"
     }
-   }
-  }
- ],
- "nodeGroups": [
-  {
-   "id": "cca5368f-902a-4cd8-8d80-b3e7c6bee934",
-   "name": "Load",
-   "nodeNames": [
-    "Read Config",
-    "Read Leads For Send",
-    "Select Approved Unsent"
-   ],
-   "description": "Approved unsent queue"
-  }
- ],
- "activeVersion": null,
- "meta": {
-  "aiBuilderAssisted": true,
-  "builderVariant": "mcp"
- }
+  ],
+  "tags": []
 }

@@ -118,3 +118,24 @@ Workflows still inactive. Proof runs not executed yet.
 - Research + Maps: brand seeds, email-weighted classify/validate, sheet dedupe,
   Maps SEO name cleaner. Draft Outreach uses Claude segment shells + Haiku.
 - Stopped ecoWise mapping to AUTOMATION_PROSPECT (delete option in Twenty UI).
+
+## 2026-12-03 — Fix 7c, 427 verification, snapshot refresh
+
+- **Fix 7c applied live.** `Create Company Twenty` in `nEfvYI9tLpAj1cfZ` no
+  longer sends a standalone top-level `state`. The Address composite is the
+  single source of truth: `address.addressCity`, `address.addressState`,
+  `address.addressCountry`. Nothing was deleted in the Twenty UI; deleting the
+  custom `State` field needs Ayodele's explicit go-ahead.
+- **CRM approval gate widened** to `review_status=Approved` **or**
+  `approved_to_send=TRUE` (`a8e5988d-41cb-4247-a95a-122cf2ad77e5`), matching the
+  Fix 7 acceptance test. `crm_sync_enabled=FALSE` still short-circuits.
+- `draft_max_rows` restored to 5 through the Config Setter (exec 434).
+- **Execution 427 verified.** Appended exactly 2 rows from 8 sources, 38 keys
+  each, `source_channel=press`, `outreach_status=Not contacted`, blank
+  `x_username`, `country=Nigeria`, `quality_score=60`, `filter_pass=TRUE`,
+  unique `lead_id`s (`cr_mx7hllin_06xcfw`, `cr_mx7hllip_uchy0n`). Zero
+  duplicates against rows 2-30. `Append Leads Row` adds a `_no_candidates` key
+  that is not a sheet column; `handlingExtraData: ignoreIt` absorbs it.
+- **Snapshot refreshed** for all 11 workflows, including the three utilities.
+  `docs/live_state.md` rewritten to current reality.
+- Fix 8 (Twenty Person sync) remains suspended on Ayodele's instruction.

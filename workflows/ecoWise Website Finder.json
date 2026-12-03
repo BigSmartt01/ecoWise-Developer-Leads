@@ -1,0 +1,822 @@
+{
+  "name": "ecoWise Website Finder",
+  "active": false,
+  "description": "Find a plausible official website for leads that have an organization name but no public website, before Crawl4AI enrichment.",
+  "nodes": [
+    {
+      "id": "da4a7012-4454-4c2c-aac1-b4e4e60bdeec",
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        384
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "config"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "7b77c028-a321-4921-9149-32051d2b3ecc",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        384
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "9169d33a-5490-4f84-ab56-a52a0219793a",
+      "name": "Select Leads Needing Website",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        384
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: pick leads that have an org name but no website, cap the batch, and keep a stable lead_id.\nconst cfgRows = $('Read Config').all().map(function(i){ return i.json || {}; });\nconst cfg = {};\nfor (const r of cfgRows) { const k = String(r.key || '').trim(); if (k) cfg[k] = String(r.value === undefined || r.value === null ? '' : r.value).trim(); }\n\nconst enabled = String(cfg.website_finder_enabled || 'TRUE').toUpperCase();\nif (enabled === 'FALSE') return [{ json: { _empty: true, notes: 'website_finder_enabled=FALSE' } }];\n\nconst rawCap = Number(cfg.website_finder_max_rows || 10);\nconst cap = Math.max(1, Math.min(50, isNaN(rawCap) ? 10 : rawCap));\n\nfunction hash36(s) {\n  let h = 5381;\n  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;\n  return h.toString(36);\n}\nfunction leadKey(o) {\n  return 'cr_' + hash36(String(o.organization_name || '').toLowerCase().trim() + '|' + String(o.source_url || '').trim());\n}\nfunction clean(v) { return String(v === undefined || v === null ? '' : v).trim(); }\nfunction locationOf(o) {\n  return clean(o.location_mentioned) || clean(o.city) || clean(o.region_or_state) || clean(o.country) || 'Nigeria';\n}\n\nconst leads = $('Read Leads').all().map(function(i){ return i.json || {}; });\nconst out = [];\nfor (const o of leads) {\n  const org = clean(o.organization_name);\n  if (!org) continue;\n  if (clean(o.public_website)) continue;\n  if (clean(o.review_status).toLowerCase() === 'rejected') continue;\n  const notes = clean(o.notes).toLowerCase();\n  if (notes.indexOf('website_not_found') >= 0) continue;\n  if (notes.indexOf('website_found=') >= 0) continue;\n  const lead_id = clean(o.lead_id) || leadKey(o);\n  out.push({ json: Object.assign({}, o, { lead_id: lead_id, finder_query: org + ' ' + locationOf(o) }) });\n  if (out.length >= cap) break;\n}\nif (!out.length) return [{ json: { _empty: true, notes: 'no leads need a website' } }];\nreturn out;"
+      }
+    },
+    {
+      "id": "16911a50-4629-4c40-8c00-57fbe3c32579",
+      "name": "Has Website Candidates?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        384
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.organization_name }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "36686a0b-2c3e-4cf7-a421-21116b410244",
+      "name": "Summarize Finder Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: count the writes that actually happened in this run for the sources_log entry.\nlet rows = [];\ntry { rows = rows.concat($('Upsert Places Website').all().map(function(i){ return i.json || {}; })); } catch (e) {}\ntry { rows = rows.concat($('Upsert Exa Website').all().map(function(i){ return i.json || {}; })); } catch (e) {}\nconst found = rows.filter(function(r){ return String(r.public_website || '').trim() !== ''; }).length;\nreturn [{ json: { items_found: found, checked: rows.length, status: 'ok', notes: 'website_found=' + found + ' of ' + rows.length } }];"
+      }
+    },
+    {
+      "id": "3939bd63-e8ab-45ff-a66a-046ccb11afe8",
+      "name": "Log Finder Success",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date_run": "={{ $now.toISO() }}",
+            "source_name": "Website Finder",
+            "source_url": "finder://website",
+            "items_found": "={{ $json.items_found }}",
+            "status": "ok",
+            "notes": "={{ $json.notes }}"
+          },
+          "schema": [
+            {
+              "id": "date_run",
+              "displayName": "date_run",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_name",
+              "displayName": "source_name",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "items_found",
+              "displayName": "items_found",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "10fa95b3-c625-4ede-846e-95d72f850093",
+      "name": "Finder Complete",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "done",
+              "name": "done",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c6f821ac-dc67-48f9-aa07-93371c339fb7",
+      "name": "Google Places Find Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://places.googleapis.com/v1/places:searchText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "places.id,places.displayName,places.websiteUri,places.formattedAddress,places.types"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ textQuery: $json.finder_query, maxResultCount: 3, regionCode: 'NG' }) }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "GooglePlaces"
+        }
+      }
+    },
+    {
+      "id": "18f628af-37c9-4c9b-9fcf-f30d559053c2",
+      "name": "Pick Best Website Candidate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        192
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: accept a Places result only when its host shares a meaningful token with the org name.\nconst lead = $('Loop Finder Rows').item.json;\nconst raw = $input.first().json || {};\nconst places = Array.isArray(raw.places) ? raw.places : [];\nconst BAD_HOST = /(linkedin|facebook|instagram|twitter|x\\.com|youtube|google|wikipedia|medium\\.com|wordpress|substack|blogspot|gov\\.|punchng|vanguardngr|thisdaylive|guardian\\.ng|businessday|reuters|bloomberg|techcrunch|forbes|ecofin|energymix|esi-africa|pv-magazine|solarpowerworld|renewablesnow|enerdata|africaenergy|energycentral)/i;\nconst STOP = ['energy','solar','power','limited','ltd','group','the','and','for','project','company','nigeria','international','services','systems','technology','technologies','nig','co','plc'];\nfunction host(rawUrl) {\n  let s = String(rawUrl || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction tokens(org) {\n  return String(org || '').toLowerCase().split(/[^a-z0-9]+/).filter(function(t){ return t.length > 2 && STOP.indexOf(t) === -1; });\n}\nfunction accept(rawUrl, org) {\n  const h = host(rawUrl);\n  if (!h || BAD_HOST.test(h)) return '';\n  const toks = tokens(org);\n  if (!toks.length) return '';\n  let score = 0;\n  for (const t of toks) if (h.indexOf(t) >= 0) score++;\n  return score >= 1 ? 'https://' + h : '';\n}\nlet url = '';\nfor (const p of places) { const ok = accept(p.websiteUri, lead.organization_name); if (ok) { url = ok; break; } }\nconst existingNotes = String(lead.notes || '').trim();\nif (url) {\n  return [{ json: Object.assign({}, lead, { public_website: url, notes: [existingNotes, 'website_found=' + url].filter(Boolean).join(' | '), _needs_exa: undefined, _found_by: 'places' }) }];\n}\nreturn [{ json: Object.assign({}, lead, { _needs_exa: true }) }];"
+      }
+    },
+    {
+      "id": "4cabe8e4-b880-4a1c-96a3-53d06128b5de",
+      "name": "Needs Exa Fallback?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json._needs_exa }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "384e3aa5-62ec-4f2e-a6a9-d6cb5060cbd8",
+      "name": "Exa Website Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2240,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.exa.ai/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.organization_name + ' official website Nigeria', type: 'auto', numResults: 5, contents: { text: true } }) }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Exa AI APIKey"
+        }
+      }
+    },
+    {
+      "id": "57a89543-eeee-42bb-a1af-6ef3cfbe4430",
+      "name": "Pick Exa Website",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        96
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: same host/token rule for Exa results; record a miss so the row is not retried every run.\nconst lead = $('Loop Finder Rows').item.json;\nconst raw = $input.first().json || {};\nconst results = Array.isArray(raw.results) ? raw.results : [];\nconst BAD_HOST = /(linkedin|facebook|instagram|twitter|x\\.com|youtube|google|wikipedia|medium\\.com|wordpress|substack|blogspot|gov\\.|punchng|vanguardngr|thisdaylive|guardian\\.ng|businessday|reuters|bloomberg|techcrunch|forbes|ecofin|energymix|esi-africa|pv-magazine|solarpowerworld|renewablesnow|enerdata|africaenergy|energycentral)/i;\nconst STOP = ['energy','solar','power','limited','ltd','group','the','and','for','project','company','nigeria','international','services','systems','technology','technologies','nig','co','plc'];\nfunction host(rawUrl) {\n  let s = String(rawUrl || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction tokens(org) {\n  return String(org || '').toLowerCase().split(/[^a-z0-9]+/).filter(function(t){ return t.length > 2 && STOP.indexOf(t) === -1; });\n}\nfunction accept(rawUrl, org) {\n  const h = host(rawUrl);\n  if (!h || BAD_HOST.test(h)) return '';\n  const toks = tokens(org);\n  if (!toks.length) return '';\n  let score = 0;\n  for (const t of toks) if (h.indexOf(t) >= 0) score++;\n  return score >= 1 ? 'https://' + h : '';\n}\nlet url = '';\nfor (const r of results) { const ok = accept(r.url, lead.organization_name); if (ok) { url = ok; break; } }\nconst existingNotes = String(lead.notes || '').trim();\nconst note = url ? ('website_found=' + url) : 'website_not_found';\nreturn [{ json: Object.assign({}, lead, { public_website: url || '', notes: [existingNotes, note].filter(Boolean).join(' | ') }) }];"
+      }
+    },
+    {
+      "id": "d963f377-4187-4a65-90b4-fb6edb4b0e20",
+      "name": "Upsert Exa Website",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2688,
+        272
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "matchingColumns": [
+            "organization_name",
+            "source_url"
+          ],
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "organization_name",
+              "id": "organization_name",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "source_url",
+              "id": "source_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "lead_id",
+              "id": "lead_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "public_website",
+              "id": "public_website",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "notes",
+              "id": "notes",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "notes": "={{ $json.notes }}",
+            "organization_name": "={{ $json.organization_name }}",
+            "public_website": "={{ $json.public_website }}",
+            "source_url": "={{ $json.source_url }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "c8e6dec2-0214-430d-bb7e-5fa6cdd92230",
+      "name": "Loop Finder Rows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        272
+      ],
+      "parameters": {
+        "batchSize": 1
+      }
+    },
+    {
+      "id": "36c158f2-c0df-4bc9-88e6-f04bc17d2df1",
+      "name": "Upsert Places Website",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        288
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "matchingColumns": [
+            "organization_name",
+            "source_url"
+          ],
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "organization_name",
+              "id": "organization_name",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "source_url",
+              "id": "source_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "lead_id",
+              "id": "lead_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "public_website",
+              "id": "public_website",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "notes",
+              "id": "notes",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "notes": "={{ $json.notes }}",
+            "organization_name": "={{ $json.organization_name }}",
+            "public_website": "={{ $json.public_website }}",
+            "source_url": "={{ $json.source_url }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "afe198fb-e1d3-4f7a-a779-284fecd942b1",
+      "name": "Log Finder Empty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        672
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date_run": "={{ $now.toISO() }}",
+            "source_name": "Website Finder",
+            "source_url": "finder://website",
+            "items_found": "0",
+            "status": "ok_no_candidates",
+            "notes": "={{ $json.notes || \"\" }}"
+          },
+          "schema": [
+            {
+              "id": "date_run",
+              "displayName": "date_run",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_name",
+              "displayName": "source_name",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "items_found",
+              "displayName": "items_found",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "0b3b9826-e569-439d-b028-323a9608fd26",
+      "name": "Run Website Finder",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        480
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Select Leads Needing Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Leads Needing Website": {
+      "main": [
+        [
+          {
+            "node": "Has Website Candidates?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Website Candidates?": {
+      "main": [
+        [
+          {
+            "node": "Loop Finder Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Finder Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Finder Run": {
+      "main": [
+        [
+          {
+            "node": "Log Finder Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Finder Success": {
+      "main": [
+        [
+          {
+            "node": "Finder Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Places Find Website": {
+      "main": [
+        [
+          {
+            "node": "Pick Best Website Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Best Website Candidate": {
+      "main": [
+        [
+          {
+            "node": "Needs Exa Fallback?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Exa Fallback?": {
+      "main": [
+        [
+          {
+            "node": "Exa Website Search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Places Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exa Website Search": {
+      "main": [
+        [
+          {
+            "node": "Pick Exa Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Exa Website": {
+      "main": [
+        [
+          {
+            "node": "Upsert Exa Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Exa Website": {
+      "main": [
+        [
+          {
+            "node": "Loop Finder Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Finder Rows": {
+      "main": [
+        [
+          {
+            "node": "Summarize Finder Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google Places Find Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Places Website": {
+      "main": [
+        [
+          {
+            "node": "Loop Finder Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Finder Empty": {
+      "main": [
+        [
+          {
+            "node": "Finder Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Website Finder": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

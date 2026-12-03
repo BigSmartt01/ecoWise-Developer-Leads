@@ -23,3 +23,6 @@ skills-lock.json
 _*.json
 _mcpcall.py
 __pycache__/
+
+# browser MCP session dumps
+.playwright-mcp/

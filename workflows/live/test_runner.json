@@ -1,0 +1,100 @@
+{
+  "name": "ecoWise Test Runner",
+  "active": false,
+  "description": "Inactive test harness: runs a named ecoWise workflow by ID so manual-trigger workflows can be exercised without activating them.",
+  "nodes": [
+    {
+      "id": "997ba350-1968-467d-84ec-d601902c50cd",
+      "name": "Run Test",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "path": "ecowise-run",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "01630b38-17b5-48ca-a041-0f988bc510a2",
+      "name": "Run Target Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.body.workflowId }}"
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "ee9ab9d4-6a96-483a-875a-d718f58c837b",
+      "name": "Runner Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "done",
+              "name": "done",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run Test": {
+      "main": [
+        [
+          {
+            "node": "Run Target Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Target Workflow": {
+      "main": [
+        [
+          {
+            "node": "Runner Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

@@ -58,6 +58,9 @@ for (const r of cfgRows) {
   if (!k || k === 'key') continue;
   cfg[k] = String(r.value ?? '').trim();
 }
+if (String(cfg.crm_sync_enabled || 'TRUE').toUpperCase() === 'FALSE') {
+  return [{ json: { _empty: true, notes: 'crm_sync_enabled=FALSE' } }];
+}
 const baseUrl = String(cfg.twenty_base_url || '').replace(/\\/$/, '');
 if (!baseUrl) {
   return [{ json: { _empty: true, error: 'missing_twenty_base_url', notes: 'Set config.twenty_base_url to your Contabo Twenty origin, e.g. https://twenty.example.com' } }];
@@ -73,7 +76,8 @@ for (const r of $input.all().map(i => i.json)) {
   const org = String(r.organization_name || '').trim();
   if (!org) continue;
   const review = String(r.review_status || '').trim().toLowerCase();
-  if (review !== 'approved') continue;
+  const sendOk = String(r.approved_to_send || '').trim().toUpperCase() === 'TRUE';
+  if (review !== 'approved' && !sendOk) continue;
   if (String(r.twenty_company_id || '').trim()) continue;
   const lane = String(r.lane || '').trim().toLowerCase();
   const leadSegment = laneMap[lane] || 'SOLAR_DEVELOPERS';
@@ -147,7 +151,7 @@ const createCompany = node({
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: expr("={{ JSON.stringify({ name: $json.organization_name, domainName: $json.domainName ? { primaryLinkUrl: $json.domainName } : undefined, linkedinLink: $json.linkedinUrl ? { primaryLinkUrl: $json.linkedinUrl } : undefined, address: { addressCity: $json.city || '', addressState: $json.state || '', addressCountry: $json.country || 'Nigeria' }, leadSegment: $json.leadSegment, estimatedCapacityKwp: $json.estimatedCapacityKwp, state: $json.state || '', sourceUrl: $json.sourceUrl ? { primaryLinkUrl: $json.sourceUrl } : undefined }) }}"),
+      jsonBody: expr("={{ JSON.stringify({ name: $json.organization_name, domainName: $json.domainName ? { primaryLinkUrl: $json.domainName } : undefined, linkedinLink: $json.linkedinUrl ? { primaryLinkUrl: $json.linkedinUrl } : undefined, address: { addressCity: $json.city || '', addressState: $json.state || '', addressCountry: $json.country || 'Nigeria' }, leadSegment: $json.leadSegment, estimatedCapacityKwp: $json.estimatedCapacityKwp, sourceUrl: $json.sourceUrl ? { primaryLinkUrl: $json.sourceUrl } : undefined }) }}"),
       options: { timeout: 30000 }
     },
     credentials: twentyCred

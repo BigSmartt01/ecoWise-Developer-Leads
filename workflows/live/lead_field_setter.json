@@ -1,0 +1,198 @@
+{
+  "name": "ecoWise Lead Field Setter",
+  "active": false,
+  "description": "Inactive utility: sets one field on one lead row, matched by lead_id.",
+  "nodes": [
+    {
+      "id": "66490e1d-4c8f-4fc8-b763-99365ea16399",
+      "name": "Set Lead Field",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "path": "ecowise-lead-field",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "a8f268d2-e40c-4c4b-aa0d-11b94ab14c62",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "03bca766-24c7-42b8-a4fa-a984b3f5b876",
+      "name": "Apply Field",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: merge one requested field into the matching lead row without losing the other columns.\nconst body = ($('Set Lead Field').first().json || {}).body || {};\nconst leadId = String(body.lead_id || '').trim();\nconst field = String(body.field || '').trim();\nif (!leadId) return [{ json: { _error: 'lead_id required' } }];\nif (!field) return [{ json: { _error: 'field required' } }];\nconst rows = $('Read Leads').all().map(function(i){ return i.json || {}; });\nlet row = null;\nfor (const r of rows) { if (String(r.lead_id || '').trim() === leadId) { row = r; break; } }\nif (!row) return [{ json: { _error: 'lead not found', lead_id: leadId } }];\nconst out = Object.assign({}, row);\nout[field] = String(body.value === undefined || body.value === null ? '' : body.value);\nout.field = field;\nout.value = out[field];\nreturn [{ json: out }];"
+      }
+    },
+    {
+      "id": "6af8e5b3-0b62-4e07-9346-f89469418452",
+      "name": "Upsert Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "fcfc3905-e8f7-44e5-97f1-8aeeea551db5",
+      "name": "Field Set",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead_id",
+              "name": "lead_id",
+              "type": "string",
+              "value": "={{ $json.lead_id }}"
+            },
+            {
+              "id": "field",
+              "name": "field",
+              "type": "string",
+              "value": "={{ $json.field }}"
+            },
+            {
+              "id": "value",
+              "name": "value",
+              "type": "string",
+              "value": "={{ $json.value }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Set Lead Field": {
+      "main": [
+        [
+          {
+            "node": "Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Apply Field",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Field": {
+      "main": [
+        [
+          {
+            "node": "Upsert Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Lead": {
+      "main": [
+        [
+          {
+            "node": "Field Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

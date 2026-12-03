@@ -1,0 +1,444 @@
+{
+  "name": "ecoWise CRM Sync Approved",
+  "active": false,
+  "description": "When review_status=Approved and twenty_company_id blank, create Twenty Company and write back id. Needs config.twenty_base_url.",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e8ce9db9-37d4-4c6d-bb03-11461561cac9",
+      "name": "Sync Approved To Twenty",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "config"
+        },
+        "options": {}
+      },
+      "id": "e8d3211a-6136-4eef-b8fe-468c88c6e0c4",
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        288
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "options": {}
+      },
+      "id": "2291dc04-23d9-44d5-9d04-13ac16df2e65",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        288
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Why Code: pick Approved leads with no twenty_company_id; map lane -> leadSegment.\nconst cfgRows = $('Read Config').all().map(i => i.json);\nconst cfg = {};\nfor (const r of cfgRows) {\n const k = String(r.key || '').trim();\n if (!k || k === 'key') continue;\n cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.crm_sync_enabled || 'TRUE').toUpperCase() === 'FALSE') {\n return [{ json: { _empty: true, notes: 'crm_sync_enabled=FALSE' } }];\n}\nconst baseUrl = String(cfg.twenty_base_url || '').replace(/\\/$/, '');\nif (!baseUrl) {\n return [{ json: { _empty: true, error: 'missing_twenty_base_url', notes: 'Set config.twenty_base_url to your Contabo Twenty origin, e.g. https://twenty.example.com' } }];\n}\nconst laneMap = {\n developer: 'SOLAR_DEVELOPERS',\n asset_owner: 'ASSET_OWNERS',\n c_and_i: 'C_I_OWNERS',\n installer: 'INSTALLER'\n};\nconst out = [];\nfor (const r of $input.all().map(i => i.json)) {\n const org = String(r.organization_name || '').trim();\n if (!org) continue;\n const review = String(r.review_status || '').trim().toLowerCase();\n const sendOk = String(r.approved_to_send || '').trim().toUpperCase() === 'TRUE';\n if (review !== 'approved' && !sendOk) continue;\n if (String(r.twenty_company_id || '').trim()) continue;\n const lane = String(r.lane || '').trim().toLowerCase();\n const leadSegment = laneMap[lane] || 'SOLAR_DEVELOPERS';\n let domainHost = String(r.public_website || '').trim();\n if (domainHost) {\n domainHost = domainHost.replace(/^https?:\\/\\//i, '').replace(/^www\\./i, '').split('/')[0].trim();\n }\n const domainName = domainHost ? ('https://' + domainHost) : '';\n const capacity = r.capacity_kwp === '' || r.capacity_kwp == null ? null : Number(r.capacity_kwp);\n out.push({\n json: {\n ...r,\n twenty_base_url: baseUrl,\n leadSegment,\n domainName,\n estimatedCapacityKwp: Number.isFinite(capacity) ? capacity : null,\n state: String(r.region_or_state || '').trim(),\n linkedinUrl: String(r.linkedin_url || '').trim(),\n sourceUrl: String(r.source_url || '').trim()\n }\n });\n}\nif (!out.length) {\n return [{ json: { _empty: true, notes: 'No Approved rows missing twenty_company_id' } }];\n}\nreturn out.slice(0, 25);"
+      },
+      "id": "f5fc373a-0b1c-44b9-a901-fd9ea8136c1f",
+      "name": "Select Approved Missing CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-org",
+              "leftValue": "={{ $json.organization_name }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4fa8f1c3-3363-40c7-bc87-39a0d5733466",
+      "name": "Has CRM Candidates?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "done",
+              "name": "done",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "498417be-5442-476c-b1e8-961ce14dcad3",
+      "name": "CRM Sync Complete",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ name: $json.organization_name, domainName: $json.domainName ? { primaryLinkUrl: $json.domainName } : undefined, linkedinLink: $json.linkedinUrl ? { primaryLinkUrl: $json.linkedinUrl } : undefined, address: { addressCity: $json.city || '', addressState: $json.state || '', addressCountry: $json.country || 'Nigeria' }, leadSegment: $json.leadSegment, estimatedCapacityKwp: $json.estimatedCapacityKwp, sourceUrl: $json.sourceUrl ? { primaryLinkUrl: $json.sourceUrl } : undefined }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "={{ $json.twenty_base_url + '/rest/companies' }}"
+      },
+      "id": "27b78c38-a853-47e4-95e3-4393a3c748c9",
+      "name": "Create Company Twenty",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1344,
+        192
+      ],
+      "notes": "POST /rest/companies. Requires config.twenty_base_url and Twenty CRM API Header Auth.",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Twenty CRM API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Why Code: pull created company id onto the lead row for sheet upsert.\nconst lead = $('Loop CRM Rows').item.json;\nconst raw = $input.first().json || {};\nconst id = String(\n  (raw.data && raw.data.createCompany && raw.data.createCompany.id) ||\n  (raw.data && raw.data.id) ||\n  raw.id ||\n  (raw.company && raw.company.id) ||\n  ''\n).trim();\nreturn [{\n  json: {\n    ...lead,\n    twenty_company_id: id,\n    notes: [String(lead.notes || '').trim(), id ? ('twenty=' + id) : 'twenty_create_failed'].filter(Boolean).join(' | ')\n  }\n}];"
+      },
+      "id": "d9d3e64c-4b97-4eba-9d41-ffa473e84c26",
+      "name": "Attach Twenty Id",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "3da4d305-f729-42af-9499-8633da750a56",
+      "name": "Write twenty_company_id",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "0e880253-96fd-4e6a-8542-37b64017b42a",
+      "name": "Loop CRM Rows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date_run": "={{ $now.toISO() }}",
+            "source_name": "Twenty CRM Sync",
+            "source_url": "crm://approved",
+            "items_found": "0",
+            "status": "={{ $json.error || 'ok_no_candidates' }}",
+            "notes": "={{ $json.notes || \"\" }}"
+          },
+          "schema": [
+            {
+              "id": "date_run",
+              "displayName": "date_run",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_name",
+              "displayName": "source_name",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "items_found",
+              "displayName": "items_found",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "id": "8c4e3964-b2b5-407c-b0f3-f0c02c22be69",
+      "name": "Log CRM Empty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        368
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Sync Approved To Twenty": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Select Approved Missing CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Approved Missing CRM": {
+      "main": [
+        [
+          {
+            "node": "Has CRM Candidates?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has CRM Candidates?": {
+      "main": [
+        [
+          {
+            "node": "Loop CRM Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log CRM Empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Company Twenty": {
+      "main": [
+        [
+          {
+            "node": "Attach Twenty Id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Twenty Id": {
+      "main": [
+        [
+          {
+            "node": "Write twenty_company_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write twenty_company_id": {
+      "main": [
+        [
+          {
+            "node": "Loop CRM Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop CRM Rows": {
+      "main": [
+        [
+          {
+            "node": "CRM Sync Complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Company Twenty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

@@ -1,0 +1,23 @@
+# Standing inbox
+
+Paste n8n node JSON, test notes, and execution IDs here.
+Agents read this file instead of asking for a retype.
+
+## 2026-12-03 — from manual review
+
+Okay, so you should make queries also configurable then, just like country and state (that way, i can also expand or tighten it)
+And yeah, Crawl4AI in website page if some details are missing (make sure you utilize crawl4ai veryyyyy well, it can enter social media and bring out whatever data is useful there, lets it do work - very well. it should maximize its strength in deep scraping)
+Implement all what you brought up (a row with public_email and draft_subject - for Draft outreach)
+
+the option has been deleted in lead segment. i set approve_to_send on sunking to TRUE and just manual ran the crm sync, it says no companies;
+[
+  {
+    "_empty": true,
+    "notes": "No Approved rows missing twenty_company_id"
+  }
+]
+or is there another approval status i dont know of?? and i was meant to change
+
+also, make the TRUE or FALSE a dropdown in the sheet, isntead of having to type and give it colors. anything setting that has to do with manual, make the ux easier for less typing and also add visual confirmation(colors) where necessary
+
+Also, i told you already!!! - turn on Crawl4AI contact-page enrichment for missing emails, and other important columns

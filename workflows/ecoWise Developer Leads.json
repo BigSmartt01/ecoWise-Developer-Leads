@@ -1,7 +1,7 @@
 {
   "name": "ecoWise Developer Leads",
   "active": false,
-  "description": "Finds ecoWise solar developer/asset owner/buyer/installer leads from REAN/REA via Crawl4AI + LLM extraction, logs to Sheets, pushes to Twenty CRM once configured.",
+  "description": "Finds ecoWise solar developer/asset owner/buyer/installer leads from REAN/REA via Crawl4AI + LLM extraction, and writes the full 37-column lead row to Sheets. CRM sync happens only in ecoWise CRM Sync Approved.",
   "nodes": [
     {
       "parameters": {},
@@ -172,7 +172,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const src = $('Flatten Crawl Result').first().json;\nconst pageText = String(src.page_text || '');\nconst parsed = ($input.first().json || {}).output || {};\nconst candidates = Array.isArray(parsed.candidates) ? parsed.candidates : [];\nconst nowIso = new Date().toISOString();\nfunction checkField(v){ const s = String(v||'').trim(); if (!s) return ''; return pageText.indexOf(s) !== -1 ? s : ''; }\nconst out = [];\nfor (const c of candidates) {\n  const name = String((c && c.organization_name) || '').trim();\n  if (!name) continue;\n  out.push({ json: {\n    date_found: nowIso,\n    source_name: src.source_name,\n    source_type: src.source_type,\n    source_url: src.source_url,\n    organization_name: name,\n    developer_type: String((c && c.developer_type) || '').trim(),\n    lane: String((c && c.lane) || '').trim(),\n    signal_summary: String((c && c.signal_summary) || '').trim(),\n    capacity_mentioned: String((c && c.capacity_mentioned) || '').trim(),\n    program_reference: String((c && c.program_reference) || '').trim(),\n    location_mentioned: String((c && c.location_mentioned) || '').trim(),\n    public_email: checkField(c && c.public_email),\n    public_phone: checkField(c && c.public_phone),\n    public_website: checkField(c && c.public_website),\n    review_status: 'New',\n    outreach_status: '',\n    _no_candidates: false\n  }});\n}\nif (out.length === 0) {\n  return [{ json: { _no_candidates: true, source_name: src.source_name, source_url: src.source_url } }];\n}\nreturn out;"
+        "jsCode": "const src = $('Flatten Crawl Result').first().json;\nconst pageText = String(src.page_text || '');\nconst parsed = ($input.first().json || {}).output || {};\nconst candidates = Array.isArray(parsed.candidates) ? parsed.candidates : [];\nconst nowIso = new Date().toISOString();\nfunction checkField(v){ const s = String(v||'').trim(); if (!s) return ''; return pageText.indexOf(s) !== -1 ? s : ''; }\n// capacityOf() copied verbatim from ecoWise Lead Research \"Extract Leads (Heuristic)\".\nfunction capacityOf(text) {\n  const m = String(text || '').match(/(\\d+(?:\\.\\d+)?)\\s*(MWp?|kWp?)/i);\n  if (!m) return { mentioned: '', kwp: '' };\n  let n = parseFloat(m[1]);\n  if (m[2].toLowerCase().indexOf('mw') === 0) n *= 1000;\n  return { mentioned: m[0], kwp: String(Math.round(n)) };\n}\n// Geo is only taken from location_mentioned; never guessed from unrelated page text.\nfunction countryOf(loc) {\n  const s = String(loc || '');\n  const others = ['Ghana','Kenya','South Africa','Tanzania','Uganda','Rwanda','Zambia','Ethiopia','Senegal','Ivory Coast'];\n  for (const c of others) { if (new RegExp('\\\\b' + c + '\\\\b', 'i').test(s)) return c; }\n  return 'Nigeria';\n}\nfunction regionOf(loc) {\n  const states = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Abuja'];\n  const s = String(loc || '');\n  for (const st of states) { if (new RegExp('\\\\b' + st.replace(/ /g,'\\\\s+') + '\\\\b', 'i').test(s)) return st === 'Abuja' ? 'FCT' : st; }\n  return '';\n}\nfunction cityOf(loc) {\n  const cities = ['Abuja','Lagos','Port Harcourt','Kano','Ibadan','Benin City','Enugu','Kaduna','Jos','Maiduguri','Abeokuta','Onitsha','Uyo','Warri','Asaba','Ilorin','Akure','Sokoto','Zaria'];\n  const s = String(loc || '');\n  for (const c of cities) { if (new RegExp('\\\\b' + c.replace(/ /g,'\\\\s+') + '\\\\b', 'i').test(s)) return c; }\n  return '';\n}\nconst out = [];\nfor (const c of candidates) {\n  const name = String((c && c.organization_name) || '').trim();\n  if (!name) continue;\n  const location = String((c && c.location_mentioned) || '').trim();\n  const cap = capacityOf(String((c && c.capacity_mentioned) || ''));\n  const email = checkField(c && c.public_email);\n  let quality = 50;\n  if (email) quality += 15;\n  if (cap.kwp !== '') quality += 10;\n  if (quality > 100) quality = 100;\n  out.push({ json: {\n    date_found: nowIso,\n    source_name: src.source_name,\n    source_type: src.source_type,\n    source_url: src.source_url,\n    organization_name: name,\n    developer_type: String((c && c.developer_type) || '').trim(),\n    lane: String((c && c.lane) || '').trim(),\n    signal_summary: String((c && c.signal_summary) || '').trim(),\n    capacity_mentioned: String((c && c.capacity_mentioned) || '').trim(),\n    program_reference: String((c && c.program_reference) || '').trim(),\n    location_mentioned: location,\n    public_email: email,\n    public_phone: checkField(c && c.public_phone),\n    public_website: checkField(c && c.public_website),\n    review_status: 'New',\n    outreach_status: 'Not contacted',\n    lead_id: 'cr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),\n    country: countryOf(location),\n    region_or_state: regionOf(location),\n    city: cityOf(location),\n    capacity_kwp: cap.kwp,\n    source_channel: 'press',\n    email_status: email ? 'unverified' : '',\n    email_checked_at: '',\n    quality_score: String(quality),\n    filter_pass: 'TRUE',\n    draft_subject: '',\n    draft_body_text: '',\n    draft_body_html: '',\n    approved_to_send: 'FALSE',\n    sent_at: '',\n    twenty_company_id: '',\n    research_brief: src.source_url,\n    notes: '',\n    linkedin_url: '',\n    instagram_username: '',\n    x_username: '',\n    _no_candidates: false\n  }});\n}\nif (out.length === 0) {\n  return [{ json: { _no_candidates: true, source_name: src.source_name, source_url: src.source_url } }];\n}\nreturn out;"
       },
       "id": "3b540733-396d-4306-bba0-084272c0b647",
       "name": "Validate & Build Candidate Rows",
@@ -217,59 +217,6 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 1
-          },
-          "conditions": [
-            {
-              "leftValue": "={{ $(\"Twenty Config\").first().json.twentyBaseUrl }}",
-              "operator": {
-                "type": "string",
-                "operation": "notEmpty"
-              },
-              "rightValue": ""
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "6a731e9f-623c-444b-8df1-d971dbccd459",
-      "name": "Twenty Configured",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
-      "position": [
-        2528,
-        -240
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $(\"Twenty Config\").first().json.twentyBaseUrl }}/graphql",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ { \"query\": \"mutation CreateCompany($input: CompanyCreateInput!) { createCompany(data: $input) { id name } }\", \"variables\": { \"input\": { \"name\": $json.organization_name, \"domainName\": ($json.public_website || \"\") } } } }}",
-        "options": {}
-      },
-      "id": "0e208e71-2a35-4274-ac8c-b689aaf272ee",
-      "name": "Create Company (Twenty)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        2752,
-        -320
-      ],
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
         "operation": "append",
         "documentId": {
           "__rl": true,
@@ -282,125 +229,14 @@
           "value": "leads"
         },
         "columns": {
-          "mappingMode": "defineBelow",
-          "schema": [
-            {
-              "displayName": "date_found",
-              "id": "date_found",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "source_name",
-              "id": "source_name",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "source_type",
-              "id": "source_type",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "source_url",
-              "id": "source_url",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "organization_name",
-              "id": "organization_name",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "developer_type",
-              "id": "developer_type",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "lane",
-              "id": "lane",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "signal_summary",
-              "id": "signal_summary",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "capacity_mentioned",
-              "id": "capacity_mentioned",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "program_reference",
-              "id": "program_reference",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "location_mentioned",
-              "id": "location_mentioned",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "public_email",
-              "id": "public_email",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "public_phone",
-              "id": "public_phone",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "public_website",
-              "id": "public_website",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "review_status",
-              "id": "review_status",
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "displayName": "outreach_status",
-              "id": "outreach_status",
-              "type": "string",
-              "canBeUsedToMatch": true
-            }
-          ],
-          "value": {
-            "date_found": "={{ $('Validate & Build Candidate Rows').item.json.date_found }}",
-            "source_name": "={{ $('Validate & Build Candidate Rows').item.json.source_name }}",
-            "source_type": "={{ $('Validate & Build Candidate Rows').item.json.source_type }}",
-            "source_url": "={{ $('Validate & Build Candidate Rows').item.json.source_url }}",
-            "organization_name": "={{ $('Validate & Build Candidate Rows').item.json.organization_name }}",
-            "developer_type": "={{ $('Validate & Build Candidate Rows').item.json.developer_type }}",
-            "lane": "={{ $('Validate & Build Candidate Rows').item.json.lane }}",
-            "signal_summary": "={{ $('Validate & Build Candidate Rows').item.json.signal_summary }}",
-            "capacity_mentioned": "={{ $('Validate & Build Candidate Rows').item.json.capacity_mentioned }}",
-            "program_reference": "={{ $('Validate & Build Candidate Rows').item.json.program_reference }}",
-            "location_mentioned": "={{ $('Validate & Build Candidate Rows').item.json.location_mentioned }}",
-            "public_email": "={{ $('Validate & Build Candidate Rows').item.json.public_email }}",
-            "public_phone": "={{ $('Validate & Build Candidate Rows').item.json.public_phone }}",
-            "public_website": "={{ $('Validate & Build Candidate Rows').item.json.public_website }}",
-            "review_status": "={{ $('Validate & Build Candidate Rows').item.json.review_status }}",
-            "outreach_status": "={{ $('Validate & Build Candidate Rows').item.json.outreach_status }}"
-          }
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
         },
-        "options": {}
+        "options": {
+          "handlingExtraData": "ignoreIt",
+          "useAppend": true
+        }
       },
       "id": "edbba884-6f44-4207-b13b-b0554c716156",
       "name": "Append Leads Row",
@@ -587,34 +423,10 @@
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "twentybase",
-              "name": "twentyBaseUrl",
-              "type": "string",
-              "value": ""
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "e474c203-9302-4ddf-a3ef-4542f994c5a9",
-      "name": "Twenty Config",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        384,
-        96
-      ]
-    },
-    {
-      "parameters": {
         "model": {
           "__rl": true,
-          "cachedResultName": "gpt-6.1-sol",
-          "mode": "list",
-          "value": "gpt-6.1-sol"
+          "value": "claude-haiku-4-5",
+          "mode": "id"
         },
         "options": {
           "maxTokensToSample": 1400,
@@ -626,8 +438,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        1800,
-        -24
+        1808,
+        -16
       ],
       "credentials": {
         "anthropicApi": {
@@ -642,11 +454,6 @@
         [
           {
             "node": "Read Sources",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Twenty Config",
             "type": "main",
             "index": 0
           }
@@ -741,7 +548,7 @@
       "main": [
         [
           {
-            "node": "Twenty Configured",
+            "node": "Append Leads Row",
             "type": "main",
             "index": 0
           }
@@ -749,35 +556,6 @@
         [
           {
             "node": "Append Sources Log Row B",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Twenty Configured": {
-      "main": [
-        [
-          {
-            "node": "Create Company (Twenty)",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Append Leads Row",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Create Company (Twenty)": {
-      "main": [
-        [
-          {
-            "node": "Append Leads Row",
             "type": "main",
             "index": 0
           }

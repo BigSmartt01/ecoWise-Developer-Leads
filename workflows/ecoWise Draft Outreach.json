@@ -1,0 +1,342 @@
+{
+  "name": "ecoWise Draft Outreach",
+  "active": false,
+  "description": "Personalized Hook-Challenge-Takeaway-Invitation drafts into Sheets. Never sends.",
+  "nodes": [
+    {
+      "id": "62c6df0d-e66c-4784-ab46-c7069110e8fc",
+      "name": "Draft Outreach",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "31457d77-1534-4fed-9734-e5649e7e039a",
+      "name": "Read Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        304
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "d0b9fc5e-1387-41fe-94c0-ad5900a119c1",
+      "name": "Select Rows Needing Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        304
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: choose incomplete draft rows with public email and filter_pass.\n// Approved rows are included on purpose: approval gates sending, not drafting.\nconst cfgRows = $('Read Config').all().map(i => i.json);\nconst cfg = {};\nfor (const r of cfgRows) {\n  const k = String(r.key || '').trim();\n  if (!k || k === 'key') continue;\n  cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.draft_enabled || 'TRUE').toUpperCase() === 'FALSE') {\n  return [{ json: { _empty: true, notes: 'draft_enabled=FALSE' } }];\n}\nconst maxRows = Math.max(1, Math.min(25, Number(cfg.draft_max_rows || 10)));\nconst rows = $input.all().map(i => i.json);\nconst out = [];\nfor (const r of rows) {\n  const org = String(r.organization_name || '').trim();\n  const email = String(r.public_email || '').trim();\n  if (!org || !email) continue;\n  if (String(r.review_status || '').toLowerCase() === 'rejected') continue;\n  if (String(r.outreach_status || '').toLowerCase() === 'sent') continue;\n  if (String(r.filter_pass || 'TRUE').toUpperCase() === 'FALSE') continue;\n  // Regenerate drafts that still carry retired template language (e.g. the old O&M paragraph).\n  const stale = /running o&m on this site/i.test(String(r.draft_body_text || '') + ' ' + String(r.draft_body_html || ''));\n  if (String(r.draft_subject || '').trim() && !stale) continue;\n  out.push({ json: r });\n}\nreturn out.slice(0, maxRows);\n"
+      }
+    },
+    {
+      "id": "7b025516-84b1-4301-80d9-fb6183cf0e19",
+      "name": "Drafts Complete",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "done",
+              "name": "done",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9f04d6cc-b362-4549-b2a8-0fd06542922d",
+      "name": "Write Personalized Draft",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        896,
+        304
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You prepare merge fields for ecoWise by Vectar cold emails (Vectar Energy Limited). Unlocking Climate Finance.\n\nReturn ONE JSON object only. No markdown. First char { last char }.\n\nSchema:\n{\"first_name\":\"there\",\"subject_line\":\"\",\"preheader_text\":\"\",\"signal_text\":\"\",\"segment\":\"generic\",\"role_key\":\"owner-operator\",\"sender_name\":\"Ayodele\"}\n\nRules:\n- Use ONLY facts in the lead JSON. Never invent capacity, location, email, or projects.\n- signal_text: one short cited clause from signal_summary / notes (the specific public win). Required. No em dashes.\n- subject_line: human, specific, under 70 chars. No em dashes. No Re:.\n- preheader_text: under 90 chars inbox preview.\n- first_name: use if a person name is literally in the lead; else \"there\".\n- segment: a = off-grid/mini-grid/PAYG; b = C&I/grid-tied/rooftop/PPA; c = generator replacement; generic otherwise.\n- role_key: one of owner-operator | developer | epc | mini-grid\n- Plain human voice. No AI filler. Carbon credits / digital MRV only. Never pitch supply or O&M subcontracting.\n- Never promise volumes, prices, or issuance dates.\n"
+        }
+      }
+    },
+    {
+      "id": "94edabf3-92f3-46e9-9492-ff4e9d7c1f15",
+      "name": "Attach Draft Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        304
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: merge LLM draft fields into Claude segment HTML shells (no em dashes).\nconst lead = $('Loop Draft Rows').item.json;\nconst rawIn = $input.first().json;\nlet draft = {};\nconst blob = rawIn.output || rawIn.text || rawIn;\nif (typeof blob === 'string') {\n  try { draft = JSON.parse(blob); } catch (e) {\n    const m = blob.match(/\\{[\\s\\S]*\\}/);\n    if (m) { try { draft = JSON.parse(m[0]); } catch (e2) { draft = {}; } }\n  }\n} else if (blob && typeof blob === 'object') {\n  draft = blob;\n}\n\nconst roleMap = {\n  'owner-operator': 'Since you hold the asset directly, carbon rights sit with you from day one.',\n  'owner_operator': 'Since you hold the asset directly, carbon rights sit with you from day one.',\n  'developer': 'Since you developed this for a client, we\\'d just need a quick carbon-rights assignment from the owner to move forward - common, and we can walk you through it.',\n  'epc': 'Since you delivered this for a client, we would just need a quick carbon-rights assignment from the owner to move forward - common, and we can walk you through it.',\n  'mini-grid': 'As the mini-grid operator, you\\'re the direct point of contact for carbon rights on this one.',\n  'mini_grid': 'As the mini-grid operator, you\\'re the direct point of contact for carbon rights on this one.'\n};\n\nfunction pickRoleKey(leadRow, d) {\n  const explicit = String(d.role_key || '').trim().toLowerCase();\n  if (roleMap[explicit]) return explicit;\n  const dt = String(leadRow.developer_type || '').toLowerCase();\n  const lane = String(leadRow.lane || '').toLowerCase();\n  const signal = String(leadRow.signal_summary || '').toLowerCase();\n  if (/mini-?grid|payg|off-?grid/.test(dt + ' ' + signal)) return 'mini-grid';\n  if (/epc|o&m|om\\b/.test(dt)) return 'epc';\n  if (/owner|asset/.test(dt) || lane === 'asset_owner') return 'owner-operator';\n  if (/developer|resco|ipp/.test(dt) || lane === 'developer') return 'developer';\n  return 'owner-operator';\n}\n\nfunction pickSegment(leadRow, d) {\n  const s = String(d.segment || '').trim().toLowerCase();\n  if (['a', 'b', 'c', 'generic'].includes(s)) return s;\n  const blob2 = (String(leadRow.signal_summary || '') + ' ' + String(leadRow.notes || '')).toLowerCase();\n  if (/generator|diesel|genset|decommission/.test(blob2)) return 'c';\n  if (/off-?grid|mini-?grid|payg|rural|household/.test(blob2)) return 'a';\n  if (/c&i|rooftop|brewery|factory|warehouse|commercial|industrial|grid-?tied|ppa/.test(blob2)) return 'b';\n  return 'generic';\n}\n\nconst hooks = {\n  a: 'Saw {{signal_text}}. Reaching communities with no prior grid access is exactly the kind of site that qualifies for off-grid carbon credits, and it\\'s revenue most mini-grid and off-grid developers never claim.',\n  b: 'Saw {{signal_text}}. That\\'s a real operating asset, and grid-tied or C&I sites like it often qualify for carbon revenue most developers never claim.',\n  c: 'Saw {{signal_text}}. Permanently replacing a diesel generator with solar is one of the clearest routes into carbon finance under Gold Standard\\'s Just Transition track, and it\\'s revenue most developers phasing out gensets never claim.',\n  generic: 'Saw {{signal_text}}. Solar assets like this often qualify for carbon revenue most developers never claim, whether the site is off-grid, grid-tied, or replacing a generator.'\n};\nconst invites = {\n  a: 'If useful, I can walk through how a site like this usually screens for off-grid eligibility, in about 20 minutes. Worth a look?',\n  b: 'If useful, I can walk through how a portfolio like {{company_name}}\\'s usually screens, in about 20 minutes. Worth a look?',\n  c: 'If useful, I can walk through what evidence a generator-replacement site like this usually needs, in about 20 minutes. Worth a look?',\n  generic: 'If useful, I can take 10 minutes to find out whether {{company_name}}\\'s site(s) qualify, and what the next step would look like. Worth a look?'\n};\nconst bodyMid = {\n  a: 'We turn your generation data into Gold Standard-aligned carbon credits, so the site earns a maintenance-budget line without you building a carbon team internally.',\n  b: 'We turn your generation data into Gold Standard-aligned carbon credits, so the site earns a maintenance-budget line without you building a carbon team internally.',\n  c: 'We turn your generation and decommissioning data into Gold Standard-aligned carbon credits, so the site earns a maintenance-budget line without you building a carbon team internally.',\n  generic: 'We turn your generation data into Gold Standard-aligned carbon credits, so the site earns a maintenance-budget line without you building a carbon team internally.'\n};\n\nconst logo = 'https://raw.githubusercontent.com/BigSmartt01/ecoWise-Developer-Leads/main/docs/assets/ecoWise_by_Vectar.png';\nconst company = String(lead.organization_name || '').trim();\nconst firstName = String(draft.first_name || 'there').trim() || 'there';\nconst subject = String(draft.subject_line || draft.draft_subject || '').trim();\nconst preheader = String(draft.preheader_text || '').trim() || 'Carbon revenue on your solar asset - quick check';\nconst signalText = String(draft.signal_text || lead.signal_summary || '').trim();\nconst sender = String(draft.sender_name || 'Ayodele').trim() || 'Ayodele';\nconst segment = pickSegment(lead, draft);\nconst roleKey = pickRoleKey(lead, draft);\nconst roleParagraph = roleMap[roleKey] || roleMap['owner-operator'];\n\nfunction fill(tpl, map) {\n  let out = tpl;\n  for (const [k, v] of Object.entries(map)) {\n    out = out.split('{{' + k + '}}').join(v);\n  }\n  return out;\n}\n\nconst map = {\n  logo_url: logo,\n  subject_line: subject,\n  preheader_text: preheader,\n  first_name: firstName,\n  signal_text: signalText,\n  company_name: company,\n  sender_name: sender,\n  role_paragraph: roleParagraph\n};\n\nconst hook = fill(hooks[segment], map);\nconst invite = fill(invites[segment], map);\nconst mid = bodyMid[segment];\n\nconst html = `<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\" /><title>ecoWise outreach</title></head>\n<body style=\"margin:0;padding:0;background:#f7f7f7;font-family:Arial,Helvetica,sans-serif;color:#111111;\">\n  <div style=\"display:none;max-height:0;overflow:hidden;mso-hide:all;\">${preheader}&nbsp;&zwnj;</div>\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"background:#f7f7f7;\">\n    <tr><td align=\"center\" style=\"padding:24px 12px 32px 12px;\">\n      <table role=\"presentation\" width=\"560\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:560px;background:#ffffff;border:1px solid #f0f0f0;\">\n        <tr><td style=\"padding:20px 24px 8px 24px;\"><img src=\"${logo}\" alt=\"ecoWise by Vectar\" width=\"180\" style=\"display:block;border:0;\" /></td></tr>\n        <tr><td style=\"padding:12px 24px 4px 24px;font-size:18px;font-weight:700;color:#111111;line-height:1.35;\">${subject}</td></tr>\n        <tr><td style=\"padding:12px 24px 8px 24px;font-size:15px;line-height:1.55;color:#111111;\">\n          <p style=\"margin:0 0 14px 0;\">Hi ${firstName},</p>\n          <p style=\"margin:0 0 14px 0;\">${hook.replace(/^Saw /, 'Saw ')}</p>\n          <p style=\"margin:0 0 14px 0;\">ecoWise (by Vectar) is a digital MRV and climate-finance path for Nigerian distributed solar, registered under Gold Standard (GS23750). ${roleParagraph}</p>\n          <p style=\"margin:0 0 14px 0;\">${mid}</p>\n          <p style=\"margin:0 0 14px 0;\">${invite}</p>\n          <p style=\"margin:0;\">${sender}<br />ecoWise by Vectar</p>\n        </td></tr>\n        <tr><td style=\"padding:16px 24px 20px 24px;font-size:13px;line-height:1.45;color:#333333;border-top:3px solid #FF6A00;\">\n          ecoWise by Vectar - Unlocking Climate Finance<br />\n          Vectar Energy Limited &middot; <a href=\"https://linkedin.com/company/vectarenergy\" style=\"color:#FF6A00;text-decoration:none;\">LinkedIn</a> &middot; support@vectar.io\n        </td></tr>\n        <tr><td style=\"padding:0 24px 20px 24px;font-size:12px;line-height:1.4;color:#999999;\">\n          Not a fit, or wrong person? Just reply \"not relevant\" and we'll close this out, no follow-up.\n        </td></tr>\n      </table>\n    </td></tr>\n  </table>\n</body></html>`;\n\nconst text = [\n  'Hi ' + firstName + ',',\n  '',\n  hook,\n  '',\n  'ecoWise (by Vectar) is a digital MRV and climate-finance path for Nigerian distributed solar, registered under Gold Standard (GS23750). ' + roleParagraph,\n  '',\n  mid,\n  '',\n  invite,\n  '',\n  sender,\n  'ecoWise by Vectar'\n].join('\\n');\n\nreturn [{\n  json: {\n    ...lead,\n    draft_subject: subject,\n    draft_body_text: text,\n    draft_body_html: html,\n    outreach_status: subject ? 'Draft ready' : (lead.outreach_status || 'Not contacted'),\n    notes: [String(lead.notes || '').trim(), 'segment=' + segment, 'role=' + roleKey].filter(Boolean).join(' | ')\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "7a90f606-bf71-4dd9-9348-178921aaaa14",
+      "name": "Upsert Draft On Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        416
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "18fa720f-e8c7-4175-baab-57ad2abe4047",
+      "name": "Loop Draft Rows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        304
+      ],
+      "parameters": {
+        "batchSize": 1
+      }
+    },
+    {
+      "id": "76b0610b-6c7c-4a8b-975a-c580a38b548e",
+      "name": "Draft Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        976,
+        528
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-4-5-20251001"
+        },
+        "options": {
+          "temperature": 0.3,
+          "maxTokensToSample": 900
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "id": "eebdc4f9-683d-40cc-9717-4cdadc2561af",
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -60,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "config"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Select Rows Needing Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Rows Needing Draft": {
+      "main": [
+        [
+          {
+            "node": "Loop Draft Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Personalized Draft": {
+      "main": [
+        [
+          {
+            "node": "Attach Draft Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Draft Fields": {
+      "main": [
+        [
+          {
+            "node": "Upsert Draft On Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Draft On Lead": {
+      "main": [
+        [
+          {
+            "node": "Loop Draft Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Draft Rows": {
+      "main": [
+        [
+          {
+            "node": "Drafts Complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Personalized Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Personalized Draft",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Outreach": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Read Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
