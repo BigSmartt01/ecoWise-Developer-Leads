@@ -1,4 +1,4 @@
-import { workflow, node, trigger, expr, ifElse, splitInBatches, nextBatch, newCredential } from '@n8n/workflow-sdk';
+import { workflow, node, trigger, expr, ifElse, splitInBatches, nextBatch } from '@n8n/workflow-sdk';
 
 const SHEET = '1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4';
 const sheetsCred = { googleSheetsOAuth2Api: { id: 'vBYGqwZZrVR1UbAV', name: 'Google Sheets account' } };
