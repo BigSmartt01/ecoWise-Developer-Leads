@@ -92,3 +92,18 @@ Workflows still inactive. Proof runs not executed yet.
   handles when public.
 - Email mockup: `templates/outreach_email_mockup.html` verified in Playwright
   with logo (`docs/assets/ecoWise_by_Vectar.png` 200 OK).
+
+### Later — Twenty MCP + social columns + Maps inspect
+
+- Twenty CRM MCP connected (Claude CLI + Grok): full R/W proven
+  (`list_companies`, create `ecoWise TEST DELETE ME`, delete).
+- Company customs live: `leadSegment` SELECT enums, `estimatedCapacityKwp`,
+  `state`, `sourceUrl`. Map written into `docs/data_contract.md`.
+- `leads` grid expanded; headers AI–AK =
+  `linkedin_url`, `instagram_username`, `x_username`.
+- Segment templates dash-clean; `templates/role_paragraphs.md` documents
+  shared shell + A4 role lookup for Draft Outreach.
+- Maps `AINonShEKSPMZHJl` inactive, Places + GooglePlaces bound, IF fixed
+  to `organization_name` notEmpty.
+- Manual Maps proof exec `342` success: 8 installer leads appended
+  (rows 14–21). Still inactive / no send.

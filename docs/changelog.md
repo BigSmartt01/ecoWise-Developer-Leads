@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-03 — Twenty CRM map + social columns + templates
+
+- Confirmed Twenty MCP full R/W: `list_companies`, `create_company`,
+  `delete_company` (test company created and deleted).
+- Mapped live Company fields into `docs/data_contract.md`: `name`,
+  `domainName`, `linkedinLink`, `address.*`, customs `leadSegment`
+  (SOLAR_DEVELOPERS / C_I_OWNERS / ASSET_OWNERS / INSTALLER /
+  AUTOMATION_PROSPECT), `estimatedCapacityKwp`, `state`, `sourceUrl`.
+- Expanded `leads` grid (+3 cols) and wrote headers AI–AK:
+  `linkedin_url`, `instagram_username`, `x_username`.
+- Claude segment templates already dash-clean; documented shared shell +
+  `{{role_paragraph}}` lookup in `templates/role_paragraphs.md`.
+- Maps workflow `AINonShEKSPMZHJl` inspected: Places (New) + GooglePlaces
+  cred bound; `Has Maps Candidates?` uses `organization_name` notEmpty.
+- Manual Maps proof exec `342` success. Appended 8 installer rows
+  (`source_channel=maps`): OKEH Power Tech, Solar-Empire, JRB Solar,
+  Solarcity Nigeria, Arnergy, Ecozar, Gennex, Solar World Electric.
+  Workflow still inactive. No send.
+
 ## 2026-12-03 — Carbon-credit positioning + email mockup
 
 - Research classifier / Validate now force carbon-credit angles only (ecoWise

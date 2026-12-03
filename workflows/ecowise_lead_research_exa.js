@@ -313,7 +313,7 @@ for (const c of list) {
         let angle = String(c.suggested_angle || '').trim();
         const bad = /(supply|O\&M|subcontract|module|inverter sales|manufactur|co-develop|equipment sales|EPC partner for supply)/i;
         if (!angle || bad.test(angle)) {
-          angle = 'Ask about carbon revenue on their ' + (String(c.capacity_mentioned || c.signal_summary || 'solar asset').slice(0, 80)) + ' — ecoWise digital MRV / climate finance only.';
+          angle = 'Ask about carbon revenue on their ' + (String(c.capacity_mentioned || c.signal_summary || 'solar asset').slice(0, 80)) + ' - ecoWise digital MRV / climate finance only.';
         }
         const bits = [];
         const li = String(c.linkedin_url || '').trim();

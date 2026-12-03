@@ -23,40 +23,47 @@ Key/value filters. City is ignored unless `country` is set.
 
 ## `leads` columns
 
-Legacy columns (A–P) stay for the existing crawl workflow. New columns
-(Q+) are the Twenty-ready contract. Writers should fill both where possible.
+Legacy columns (A–P) stay for the existing crawl workflow. Columns Q–AK are
+the Twenty-ready contract. Writers should fill both where possible.
 
-| Sheet column | Twenty Company field (planned) |
+Live sheet headers (2026-12-03): A–AH legacy + CRM staging, then
+`linkedin_url` (AI), `instagram_username` (AJ), `x_username` (AK).
+
+### Live Twenty Company map (Contabo workspace)
+
+Company object id: `35a7ce62-8a68-496d-b8c6-3db12aca156d`.
+MCP `twenty_crm` has full read/write (list, create, update, delete proven).
+
+| Sheet column | Twenty Company field | Notes |
+|---|---|---|
+| organization_name | `name` (TEXT) | Required |
+| public_website | `domainName` (LINKS) | Domain / primary URL |
+| linkedin_url | `linkedinLink` (LINKS) | Company LinkedIn |
+| x_username | MCP `xUrl` when set | Prefer full `https://x.com/...` URL |
+| country | `address.addressCountry` | ADDRESS composite |
+| region_or_state | `address.addressState` **or** custom `state` (TEXT) | Prefer custom `state` for NG states |
+| city | `address.addressCity` | |
+| capacity_kwp | `estimatedCapacityKwp` (NUMBER) | Parse number only |
+| source_url | `sourceUrl` (LINKS) | Required public source |
+| lane / developer_type | `leadSegment` (SELECT) | Map below |
+| twenty_company_id | Company `id` | Write back after create |
+| signal_summary / notes / drafts | Note on Company (`create_note`) | Do not invent CRM customs for these yet |
+| public_email / public_phone | Person record later | Company has no email/phone fields |
+| instagram_username | (sheet only for now) | No Instagram field on Company |
+| outreach_status / email_status / approved_to_send | Sheet gate until sender/CRM sync | Keep on Sheets |
+
+`leadSegment` enum values (exact):
+
+| Sheet `lane` (approx) | `leadSegment` |
 |---|---|
-| lead_id | externalId / custom Lead Id |
-| organization_name | name |
-| lane | Lane |
-| developer_type | Developer Type |
-| country | address.country / Country |
-| region_or_state | address.state / Region |
-| city | address.city |
-| capacity_kwp | Capacity kWp (number) |
-| capacity_mentioned | Capacity Mentioned (text) |
-| program_reference | Program Reference |
-| location_mentioned | Location Mentioned |
-| public_email | domainName / People email later |
-| public_phone | Phone |
-| public_website | domainName / LinkedIn URL |
-| source_url | Source URL |
-| source_channel | Source Channel |
-| signal_summary | Signal Summary |
-| review_status | Review Status |
-| outreach_status | Outreach Status |
-| email_status | Email Status |
-| draft_subject / draft_body_* | Note on Company |
-| approved_to_send | custom flag before sender |
-| twenty_company_id | Twenty record id after migration |
-| linkedin_url | LinkedIn URL (planned column) |
-| instagram_username | Instagram handle (planned column) |
-| x_username | X / Twitter handle (planned column) |
+| developer | `SOLAR_DEVELOPERS` |
+| c_and_i / C&I | `C_I_OWNERS` |
+| asset_owner | `ASSET_OWNERS` |
+| installer | `INSTALLER` |
+| automation / other | `AUTOMATION_PROSPECT` |
 
 Social fields: capture only when literally public on the source page.
-Until dedicated sheet columns exist, research may append them onto `notes`.
+Research and Maps writers may fill AI–AK when found; otherwise leave blank.
 
 ## Positioning for notes / drafts
 

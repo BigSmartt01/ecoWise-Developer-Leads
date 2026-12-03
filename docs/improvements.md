@@ -86,8 +86,8 @@ Set `config.email_verification_enabled=TRUE` when ready to enforce QEV before se
 | ID | Item | Status |
 |---|---|---|
 | P6.1 | Feasibility note | `done` (yes, separate channel) |
-| P6.2 | Separate Maps harvest workflow → same `leads` schema | `done` (`AINonShEKSPMZHJl`, untested) |
-| P6.3 | Bind Google Places credential and prove one run | `building` (bound: `GooglePlaces` Header Auth; Places API New; proof run pending) |
+| P6.2 | Separate Maps harvest workflow → same `leads` schema | `done` (`AINonShEKSPMZHJl`) |
+| P6.3 | Bind Google Places credential and prove one run | `done` (exec 342; 8 maps leads appended) |
 
 **Decision:** Multiple discovery channels share one Twenty-ready schema and the same `config` filters. Maps helps installers and C&I EPCs with public listings. Keep Maps as its own workflow (`source_channel=maps`).
 
@@ -122,7 +122,7 @@ Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ
 | Crawl4AI Local | yes | reuse |
 | OpenAI | yes | research classify + draft |
 | Gmail account | yes | sender |
-| Twenty CRM API | yes | hold until migration |
+| Twenty CRM API | yes | MCP R/W verified; Sheets-first until quality OK; field map in data_contract |
 | Exa AI APIKey | yes (Header Auth) | bound on Lead Research |
 | QuickEmailVerification API Key | yes (Query Auth) | bound on Outreach Sender |
 | GooglePlaces | yes (Header Auth `X-Goog-Api-Key`) | bound on Maps Leads (Places API New) |
@@ -130,6 +130,8 @@ Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ
 
 ## Next
 
-1. Human review of the 6 Exa research rows on `leads` (quality / ICP)
-2. Manual-run `ecoWise Maps Leads` once; mark P6.3 `done` after proof
+1. Human review of research rows 8–13 and maps rows 14–21 on `leads` (quality / ICP)
+2. Wire Draft Outreach to Claude segment templates + `role_paragraphs.md`
+3. Optional: smoke-create one real Company from a reviewed lead (write back `twenty_company_id`)
+4. Tighten Maps displayName cleanup (e.g. Arnergy SEO title) before next run
 3. Leave all workflows inactive until Ayodele approves activation
