@@ -47,9 +47,9 @@ Rules locked by Ayodele (2026-12-02 / 2026-12-03):
 | P2.1 | Build `ecoWise Lead Research` workflow in Leads folder | `done` (`zmb74Y2JZ0hVQwMI`, Exa rewrite; old Perplexity `1YyoJS2FAwcjM8wT` archived) |
 | P2.2 | System prompt from knowledge base + compliant research rules | `done` (`prompts/lead_research_system.md`) |
 | P2.3 | Read `config` filters into the research brief | `done` |
-| P2.4 | Parse candidates → validate → append `leads` + `sources_log` | `done` (built, untested) |
+| P2.4 | Parse candidates → validate → append `leads` + `sources_log` | `done` (proven exec 338) |
 | P2.5 | Hard ICP reject: ministries, MDAs, NERC, REA-as-agency, associations-without-assets | `done` (classifier + Code blocklist) |
-| P2.6 | Bind Exa credential and prove one run | `building` (credential bound: `Exa AI APIKey`; proof run pending) |
+| P2.6 | Bind Exa credential and prove one run | `done` (exec 338; 6 leads appended; IF branch fixed) |
 
 ## Phase 3 — Crawl path hardening (existing workflow)
 
@@ -107,7 +107,7 @@ Set `config.email_verification_enabled=TRUE` when ready to enforce QEV before se
 | Name | ID | Role | Active |
 |---|---|---|---|
 | ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` | Crawl curated sources | false |
-| ecoWise Lead Research | `zmb74Y2JZ0hVQwMI` | Exa + OpenAI ICP → Sheets | false |
+| ecoWise Lead Research | `zmb74Y2JZ0hVQwMI` | Exa + Anthropic Haiku ICP → Sheets | false |
 | ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` | Draft only | false |
 | ecoWise Outreach Sender | `QYQXdFKp4X1vGOyL` | QEV gate + approved Gmail send | false |
 | ecoWise Maps Leads | `AINonShEKSPMZHJl` | Places → Sheets | false |
@@ -130,7 +130,6 @@ Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ
 
 ## Next
 
-1. Manual-run `ecoWise Lead Research` once (`config.country=Nigeria`)
-2. Review `leads` quality (no ministries)
-3. Manual-run `ecoWise Maps Leads` once
-4. Mark P2.6 / P6.3 `done` after successful proofs
+1. Human review of the 6 Exa research rows on `leads` (quality / ICP)
+2. Manual-run `ecoWise Maps Leads` once; mark P6.3 `done` after proof
+3. Leave all workflows inactive until Ayodele approves activation

@@ -317,12 +317,13 @@ const hasRows = ifElse({
     name: 'Has Candidates?',
     parameters: {
       conditions: {
-        options: { caseSensitive: true, leftValue: '', typeValidation: 'loose' },
+        options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
         combinator: 'and',
         conditions: [
           {
-            leftValue: expr('={{ $json._empty }}'),
-            operator: { type: 'boolean', operation: 'notTrue' },
+            id: 'has-org-name',
+            leftValue: expr('={{ $json.organization_name }}'),
+            operator: { type: 'string', operation: 'notEmpty' },
             rightValue: ''
           }
         ]
@@ -396,12 +397,12 @@ const logEmpty = node({
       columns: {
         mappingMode: 'defineBelow',
         value: {
-          date_run: expr('={{ $json.date_run }}'),
-          source_name: expr('={{ $json.source_name }}'),
-          source_url: expr('={{ $json.source_url }}'),
-          items_found: '0',
-          status: expr('={{ $json.status }}'),
-          notes: expr('={{ $json.notes }}')
+          date_run: expr('={{ $json.date_run || $now.toISO() }}'),
+          source_name: expr("={{ $json.source_name || 'Exa Lead Research' }}"),
+          source_url: expr("={{ $json.source_url || 'research://exa' }}"),
+          items_found: expr('={{ String($json.items_found ?? 0) }}'),
+          status: expr("={{ $json.status || 'ok_no_candidates' }}"),
+          notes: expr("={{ $json.notes || '' }}")
         },
         schema: [
           { id: 'date_run', displayName: 'date_run', type: 'string', canBeUsedToMatch: true },

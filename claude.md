@@ -71,3 +71,14 @@ Ayodele added Header/Query Auth credentials (no n8n restart). Bound:
 - `GooglePlaces` `pXD8JTDpxSZXqfft` on Maps; switched node to Places API (New)
 
 Workflows still inactive. Proof runs not executed yet.
+
+### Later — Exa proof + IF fix
+
+- Exec 337 classified 6 good candidates but `Has Candidates?` (`_empty notTrue`)
+  routed them to `Log Research Empty` (blank `date_run` rows on `sources_log`).
+- Fixed IF to `organization_name` notEmpty; empty-log fallbacks. Version
+  `7095e78e-ff60-4160-b6d5-1b53371ef804`.
+- Classifier: `lmChatAnthropic` + `chainLlm` + Haiku (brewkeg OpenAI 404).
+- Exec 338 success. `leads` grew 6 → 12 data rows. Orgs: Starsight, Lekki Solar,
+  Pawa, Daystar, CrossBoundary, Paras. No ministries. Still inactive / no send.
+- Snapshot: `workflows/ecoWise Lead Research.json`. P2.6 marked done.

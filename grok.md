@@ -19,5 +19,5 @@ Live Leads folder workflows (all inactive):
 | ecoWise Maps Leads | `AINonShEKSPMZHJl` |
 
 Credentials bound: `Exa AI APIKey`, `QuickEmailVerification API Key`, `GooglePlaces`.
-Next: manual proof runs for Research and Maps. Still inactive / no auto-send.
-See `docs/n8n_secrets_on_contabo.md`.
+Exa proof done (exec 338, 6 leads on sheet). Maps proof still pending.
+Still inactive / no auto-send. See `docs/n8n_secrets_on_contabo.md`.

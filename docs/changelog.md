@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-03 — Exa research proof (exec 338)
+
+- Root cause of exec 337: `Has Candidates?` used `_empty notTrue`, which sent
+  validated leads down the empty branch into `Log Research Empty` (polluted
+  `sources_log` rows 20-25; `leads` unchanged).
+- Fixed IF to `organization_name` string `notEmpty`. Hardened empty-log column
+  fallbacks.
+- Classifier: Anthropic Haiku via `chainLlm` (OpenAI/brewkeg path was broken).
+- Manual proof exec `338` success. Appended 6 research leads to `leads`:
+  Starsight Energy, Lekki Solar, Pawa, Daystar Power Group, CrossBoundary
+  Energy, Paras Energy. `review_status=New`. No ministries.
+- Snapshotted live `zmb74Y2JZ0hVQwMI` version `7095e78e-…` into
+  `workflows/ecoWise Lead Research.json`. Still inactive. No send.
+
 ## 2026-12-03 — Bind Exa / QEV / Places credentials
 
 - Ayodele created Contabo credentials without restarting n8n:
