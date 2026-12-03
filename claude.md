@@ -61,3 +61,13 @@ is the verifier, strong ICP gov rejects, Contabo secrets doc, Maps scaffold.
 - Draft Outreach `lZO2wvNWYDfYmglg` left as-is.
 - No activation, no test runs (keys missing).
 - SDK mirrors in `workflows/ecowise_*.js`.
+
+### Later — credentials bound
+
+Ayodele added Header/Query Auth credentials (no n8n restart). Bound:
+
+- `Exa AI APIKey` `j0BIxHVuttck7LAh` on Lead Research
+- `QuickEmailVerification API Key` `2FY02tyvOvdjXZxk` on Outreach Sender
+- `GooglePlaces` `pXD8JTDpxSZXqfft` on Maps; switched node to Places API (New)
+
+Workflows still inactive. Proof runs not executed yet.

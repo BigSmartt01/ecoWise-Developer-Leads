@@ -49,9 +49,7 @@ Rules locked by Ayodele (2026-12-02 / 2026-12-03):
 | P2.3 | Read `config` filters into the research brief | `done` |
 | P2.4 | Parse candidates → validate → append `leads` + `sources_log` | `done` (built, untested) |
 | P2.5 | Hard ICP reject: ministries, MDAs, NERC, REA-as-agency, associations-without-assets | `done` (classifier + Code blocklist) |
-| P2.6 | Bind Exa credential and prove one run | `blocked` |
-
-Credential needed: create Contabo credential **httpTemplatedCustomAuth** named **Exa API** with header template `{"headers":{"x-api-key":"{{api_key}}"}}`, bind on node `Exa Search`, then say continue. Rotate any Exa key that was pasted into chat/`prompt.txt`.
+| P2.6 | Bind Exa credential and prove one run | `building` (credential bound: `Exa AI APIKey`; proof run pending) |
 
 ## Phase 3 — Crawl path hardening (existing workflow)
 
@@ -78,10 +76,10 @@ Credential needed: create Contabo credential **httpTemplatedCustomAuth** named *
 | ID | Item | Status |
 |---|---|---|
 | P5.1 | Add `email_status` / `email_checked_at` columns | `done` |
-| P5.2 | Wire QuickEmailVerification into sender | `done` (built; credential placeholder) |
+| P5.2 | Wire QuickEmailVerification into sender | `done` (bound: `QuickEmailVerification API Key`) |
 | P5.3 | Sender blocks when verification enabled and status not valid | `done` |
 
-Credential needed: create **httpTemplatedCustomAuth** named **QuickEmailVerification API** with query template `{"qs":{"apikey":"{{api_key}}"}}`, bind on node `QuickEmailVerification`. Set `config.email_verification_enabled=TRUE` when ready to enforce.
+Set `config.email_verification_enabled=TRUE` when ready to enforce QEV before send.
 
 ## Phase 6 — Google Maps lead generation
 
@@ -89,11 +87,9 @@ Credential needed: create **httpTemplatedCustomAuth** named **QuickEmailVerifica
 |---|---|---|
 | P6.1 | Feasibility note | `done` (yes, separate channel) |
 | P6.2 | Separate Maps harvest workflow → same `leads` schema | `done` (`AINonShEKSPMZHJl`, untested) |
-| P6.3 | Bind Google Places credential and prove one run | `blocked` |
+| P6.3 | Bind Google Places credential and prove one run | `building` (bound: `GooglePlaces` Header Auth; Places API New; proof run pending) |
 
 **Decision:** Multiple discovery channels share one Twenty-ready schema and the same `config` filters. Maps helps installers and C&I EPCs with public listings. Keep Maps as its own workflow (`source_channel=maps`).
-
-Credential note: no Places/Maps API credential appeared in Contabo credential list (2026-12-03). Create **httpTemplatedCustomAuth** named **Google Places API** with `{"qs":{"key":"{{api_key}}"}}`, or rebind if the key lives under another name / Contabo env `GOOGLE_MAPS_API_KEY`.
 
 ## Phase 7 — Later product features
 
@@ -127,14 +123,14 @@ Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ
 | OpenAI | yes | research classify + draft |
 | Gmail account | yes | sender |
 | Twenty CRM API | yes | hold until migration |
-| Exa API | **no** | create `httpTemplatedCustomAuth` **Exa API** |
-| QuickEmailVerification API | **no** | create `httpTemplatedCustomAuth` **QuickEmailVerification API** |
-| Google Places / Maps | **no** in list | create or rebind Places key |
+| Exa AI APIKey | yes (Header Auth) | bound on Lead Research |
+| QuickEmailVerification API Key | yes (Query Auth) | bound on Outreach Sender |
+| GooglePlaces | yes (Header Auth `X-Goog-Api-Key`) | bound on Maps Leads (Places API New) |
 | Perplexity API | n/a | retired for this project |
 
-## Next after you add Exa
+## Next
 
-1. Bind **Exa API** on `ecoWise Lead Research` → node `Exa Search`
-2. Run once with `config.country=Nigeria`
-3. Review `leads` quality (no ministries)
-4. Mark P2.6 `done`, then draft proof or Maps bind
+1. Manual-run `ecoWise Lead Research` once (`config.country=Nigeria`)
+2. Review `leads` quality (no ministries)
+3. Manual-run `ecoWise Maps Leads` once
+4. Mark P2.6 / P6.3 `done` after successful proofs

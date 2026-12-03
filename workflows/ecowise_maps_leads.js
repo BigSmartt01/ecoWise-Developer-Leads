@@ -67,16 +67,29 @@ const placesSearch = node({
   version: 4.5,
   config: {
     name: 'Google Places Text Search',
-    notes: 'Why HTTP: Places Text Search. Create httpTemplatedCustomAuth named Google Places API with qs {\"key\":\"{{api_key}}\"}. Or Contabo env GOOGLE_MAPS_API_KEY. Ayodele said Maps creds exist — rebind if a different credential name is already on Contabo.',
+    notes: 'Why HTTP: Places API (New) searchText. Contabo credential GooglePlaces (httpHeaderAuth, header X-Goog-Api-Key).',
     parameters: {
-      method: 'GET',
-      url: expr("={{ 'https://maps.googleapis.com/maps/api/place/textsearch/json?query=' + encodeURIComponent($json.query) }}"),
+      method: 'POST',
+      url: 'https://places.googleapis.com/v1/places:searchText',
       authentication: 'genericCredentialType',
-      genericAuthType: 'httpTemplatedCustomAuth',
+      genericAuthType: 'httpHeaderAuth',
+      sendHeaders: true,
+      headerParameters: {
+        parameters: [
+          {
+            name: 'X-Goog-FieldMask',
+            value: 'places.id,places.displayName,places.formattedAddress,places.types,places.rating,places.websiteUri,places.nationalPhoneNumber,places.googleMapsUri'
+          },
+          { name: 'Content-Type', value: 'application/json' }
+        ]
+      },
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: expr("={{ JSON.stringify({ textQuery: $json.query, maxResultCount: Number($json.maxCand || 8), regionCode: 'NG' }) }}"),
       options: { timeout: 45000 }
     },
     credentials: {
-      httpTemplatedCustomAuth: newCredential('Google Places API')
+      httpHeaderAuth: { id: 'pXD8JTDpxSZXqfft', name: 'GooglePlaces' }
     }
   }
 });
@@ -87,23 +100,23 @@ const normalize = node({
   config: {
     name: 'Normalize Places Results',
     parameters: {
-      jsCode: `// Why Code: map Places results into Twenty-ready lead rows with ICP hard rejects.
+      jsCode: `// Why Code: map Places API (New) results into Twenty-ready lead rows with ICP hard rejects.
 const brief = $('Build Places Query').first().json;
 const raw = $input.first().json || {};
-const results = Array.isArray(raw.results) ? raw.results : [];
+const results = Array.isArray(raw.places) ? raw.places : [];
 const govRe = /(ministry|federal government|state government|local government|\\bNERC\\b|rural electrification agency|\\bREA\\b(?!\\w))/i;
 const now = new Date().toISOString();
 const out = [];
 const rejected = [];
 for (const p of results) {
-  const org = String(p.name || '').trim();
-  const placeId = String(p.place_id || '').trim();
+  const org = String((p.displayName && p.displayName.text) || p.displayName || p.name || '').trim();
+  const placeId = String(p.id || '').replace(/^places\\//, '').trim();
   if (!org || !placeId) { rejected.push({ org, reason: 'missing_name_or_id' }); continue; }
   if (govRe.test(org)) { rejected.push({ org, reason: 'government_or_agency' }); continue; }
-  const website = '';
-  const phone = '';
-  const address = String(p.formatted_address || p.vicinity || '').trim();
-  const mapsUrl = 'https://www.google.com/maps/place/?q=place_id:' + placeId;
+  const website = String(p.websiteUri || '').trim();
+  const phone = String(p.nationalPhoneNumber || '').trim();
+  const address = String(p.formattedAddress || '').trim();
+  const mapsUrl = String(p.googleMapsUri || ('https://www.google.com/maps/place/?q=place_id:' + placeId));
   const leadId = 'mp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   out.push({
     json: {
@@ -140,7 +153,7 @@ for (const p of results) {
       sent_at: '',
       twenty_company_id: '',
       research_brief: String(brief.query || ''),
-      notes: 'place_id=' + placeId + '; rating=' + (p.rating || '') + '; needs Place Details for phone/website/email'
+      notes: 'place_id=' + placeId + '; rating=' + (p.rating || '')
     }
   });
   if (out.length >= Number(brief.maxCand || 8)) break;
@@ -154,7 +167,7 @@ if (!out.length) {
       source_url: 'maps://places',
       items_found: 0,
       status: 'ok_no_candidates',
-      notes: 'rejected=' + rejected.slice(0, 8).map(r => (r.org || '?') + ':' + r.reason).join(' | ') + '; api_status=' + (raw.status || '')
+      notes: 'rejected=' + rejected.slice(0, 8).map(r => (r.org || '?') + ':' + r.reason).join(' | ') + '; error=' + String(raw.error && raw.error.message || raw.status || '')
     }
   }];
 }

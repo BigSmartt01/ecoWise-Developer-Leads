@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-03 — Bind Exa / QEV / Places credentials
+
+- Ayodele created Contabo credentials without restarting n8n:
+  `Exa AI APIKey` (Header Auth), `QuickEmailVerification API Key` (Query Auth),
+  `GooglePlaces` (Header Auth `X-Goog-Api-Key`).
+- Bound those credentials on the three Leads workflows.
+- Switched Maps to Places API (New) `places:searchText` so `X-Goog-Api-Key` works.
+- Still inactive; proof runs pending.
+
 ## 2026-12-03 — Exa research, QEV sender, Maps channel
 
 - Scrubbed an exposed Exa key from `prompt.txt`; rotate that key in the Exa dashboard.

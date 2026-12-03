@@ -136,16 +136,16 @@ const qevVerify = node({
   version: 4.5,
   config: {
     name: 'QuickEmailVerification',
-    notes: 'Why HTTP: QuickEmailVerification REST. Create httpTemplatedCustomAuth named QuickEmailVerification API with query apikey={{api_key}}. Or set Contabo env QUICK_EMAIL_VERIFICATION_API_KEY. Do not put the raw key in git.',
+    notes: 'Why HTTP: QuickEmailVerification REST. Contabo credential QuickEmailVerification API Key (httpQueryAuth, query apikey).',
     parameters: {
       method: 'GET',
       url: expr("={{ 'https://api.quickemailverification.com/v1/verify?email=' + encodeURIComponent($json.public_email) }}"),
       authentication: 'genericCredentialType',
-      genericAuthType: 'httpTemplatedCustomAuth',
+      genericAuthType: 'httpQueryAuth',
       options: { timeout: 30000 }
     },
     credentials: {
-      httpTemplatedCustomAuth: newCredential('QuickEmailVerification API')
+      httpQueryAuth: { id: '2FY02tyvOvdjXZxk', name: 'QuickEmailVerification API Key' }
     }
   }
 });

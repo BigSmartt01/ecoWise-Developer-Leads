@@ -18,5 +18,6 @@ Live Leads folder workflows (all inactive):
 | ecoWise Outreach Sender (QEV) | `QYQXdFKp4X1vGOyL` |
 | ecoWise Maps Leads | `AINonShEKSPMZHJl` |
 
-Blocked on credentials: **Exa API**, **QuickEmailVerification API**, **Google Places API**.
-See `docs/n8n_secrets_on_contabo.md` and the checklist in `docs/improvements.md`.
+Credentials bound: `Exa AI APIKey`, `QuickEmailVerification API Key`, `GooglePlaces`.
+Next: manual proof runs for Research and Maps. Still inactive / no auto-send.
+See `docs/n8n_secrets_on_contabo.md`.

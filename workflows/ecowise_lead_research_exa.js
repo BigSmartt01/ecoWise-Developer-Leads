@@ -74,19 +74,19 @@ const exaSearch = node({
   version: 4.5,
   config: {
     name: 'Exa Search',
-    notes: 'Why HTTP: Exa Search API. Create httpTemplatedCustomAuth named Exa API with headers {\"x-api-key\":\"{{api_key}}\"}. Or Contabo env EXA_API_KEY. Never put the raw key in git.',
+    notes: 'Why HTTP: Exa Search API. Contabo credential Exa AI APIKey (httpHeaderAuth, header x-api-key).',
     parameters: {
       method: 'POST',
       url: 'https://api.exa.ai/search',
       authentication: 'genericCredentialType',
-      genericAuthType: 'httpTemplatedCustomAuth',
+      genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
       jsonBody: expr('={{ JSON.stringify({ query: $json.user_prompt, type: "auto", numResults: 12, contents: { text: true } }) }}'),
       options: { timeout: 60000 }
     },
     credentials: {
-      httpTemplatedCustomAuth: newCredential('Exa API')
+      httpHeaderAuth: { id: 'j0BIxHVuttck7LAh', name: 'Exa AI APIKey' }
     }
   }
 });
