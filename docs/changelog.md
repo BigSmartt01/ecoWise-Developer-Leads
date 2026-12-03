@@ -1,5 +1,78 @@
 # Changelog
 
+## 2026-12-03 — Hardening pass: config-driven engine, working enrichment, safe toggles
+
+Everything below is live on Contabo and proven by manual executions. Nothing was
+activated, scheduled, or published; all workflows remain inactive on manual triggers.
+
+### Fixed
+- **Crawl4AI Enrich selected nothing.** The n8n Code sandbox has no global `URL`,
+  so `normalizeSite`/`hostOf` silently returned `''` and every row was skipped.
+  Replaced with pure string parsing. Enrich now only targets rows that own a real
+  website (press/government source pages were producing publisher emails) and
+  generates stable `lead_id`s for legacy rows so upsert matches instead of appending.
+- **Email picking.** Prefer an address on the lead's own domain, then role mailboxes
+  (`info@`, `sales@`, `contact@`...), and drop social/hosting/publisher domains.
+- **Drafts skipped approved rows.** `approved_to_send=TRUE` no longer blocks drafting;
+  approval gates sending, not drafting. Drafts also regenerate automatically when the
+  body still carries retired template language.
+- **O&M leak.** The `epc` role paragraph no longer implies O&M subcontracting; it is a
+  carbon-rights assignment line only.
+- **CRM approval gate.** Sync now accepts `review_status=Approved` **or**
+  `approved_to_send=TRUE`. Company mapping verified against Twenty: `leadSegment`,
+  `state`, `address.*`, `estimatedCapacityKwp`, `domainName`, `linkedinLink`,
+  `sourceUrl` all land correctly. Repaired the malformed Sun King Nigeria company
+  (JSON stuffed into `addressStreet1`, null segment/state/source).
+- **Draft workflow had no `Read Config` node**, so the new selector failed. Added it.
+- **Research classifier returned empty text.** The model gateway spends the whole
+  output budget on reasoning for this prompt (4k/8k/16k all consumed, `text: ""`).
+  Replaced LLM classification with a deterministic extractor (rules for org name,
+  signal, capacity, lane, website, public email). LLM nodes remain on the canvas,
+  disabled, for a future gateway fix.
+
+### Added
+- Config-driven audience/region: `audience_description`, `client_positioning`,
+  `research_topic`, `min_quality_score` feed the research engine; query templates,
+  brand seeds, lanes, capacity bounds and geo filters were already sheet-driven.
+- Channel switches (dropdowns): `enrich_enabled`, `draft_enabled`, `sender_enabled`
+  (default **FALSE**), `crm_sync_enabled`; plus `draft_max_rows`.
+- Sheet UX: dropdowns on `leads.lane`, `outreach_status`, `source_channel`,
+  `email_status`; TRUE/FALSE dropdowns on every boolean config key; colour rules for
+  email status, outreach status, source channel and config switches.
+- Repo mirrors: `workflows/live/*.json` (live canvas snapshots) and
+  `workflows/code/*.js` (node source), plus the two utility workflows used for
+  sheet setup.
+
+### Proof runs
+| Exec | Workflow | Result |
+|---|---|---|
+| 353/354 | Enrich | 5 rows crawled; Starsight, Pawa, CrossBoundary, Paras, Lekki gained real company-domain emails/phones/links |
+| 358/359 | Draft | Sun King (approved) now drafts; all legacy O&M paragraphs regenerated |
+| 360 | CRM Sync | clean no-op (Sun King already has `twenty_company_id`) |
+| 386 | Research | deterministic extractor appended Empower, Justrite, Paras, Sunland |
+| 388 | Maps | success, dedupe + append |
+| 389 | Sender | `sender_enabled=FALSE` — no send node executed |
+| 382-386 | Twenty | mapping proof company created and deleted; Sun King repaired |
+
+### Known limitations
+- Research extraction is rule-based, so company names from headline-only articles can
+  still be imperfect; website/email quality depends on the source text.
+- The Anthropic gateway currently returns thinking-only output for long JSON prompts;
+  the LLM classifier is bypassed until that is resolved.
+
+## 2026-12-03 — Email pursuit, Draft templates, CRM-on-approve, Maps cleanup
+
+- Research: brand-seed Exa banks (Felicity, SunKing, Arnergy, Daystar, Lumos);
+  classifier prioritizes public emails; Validate dedupes vs sheet + weights email.
+- Maps: SEO displayName cleaner; brand query rotation; dedupe by org/domain/place_id;
+  fixed live Arnergy row name.
+- Draft Outreach wired to Claude segment shells + role_paragraph lookup; Anthropic Haiku.
+- New inactive `ecoWise CRM Sync Approved` `nEfvYI9tLpAj1cfZ`: writes Twenty only when
+  `review_status=Approved` and `twenty_company_id` blank. Needs `config.twenty_base_url`.
+- Stopped mapping `AUTOMATION_PROSPECT` for ecoWise; document delete in Twenty UI.
+- Research proof exec `345`: Sun King (with email), Felicity Solar, ACO, Kommercial,
+  ePhaim appended; Daystar dup removed; phones forced as text; dedupe node serialized.
+
 ## 2026-12-03 — Twenty CRM map + social columns + templates
 
 - Confirmed Twenty MCP full R/W: `list_companies`, `create_company`,

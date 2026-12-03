@@ -52,18 +52,32 @@ MCP `twenty_crm` has full read/write (list, create, update, delete proven).
 | instagram_username | (sheet only for now) | No Instagram field on Company |
 | outreach_status / email_status / approved_to_send | Sheet gate until sender/CRM sync | Keep on Sheets |
 
-`leadSegment` enum values (exact):
+`leadSegment` enum values used by ecoWise (exact):
 
-| Sheet `lane` (approx) | `leadSegment` |
+| Sheet `lane` | `leadSegment` |
 |---|---|
 | developer | `SOLAR_DEVELOPERS` |
 | c_and_i / C&I | `C_I_OWNERS` |
 | asset_owner | `ASSET_OWNERS` |
 | installer | `INSTALLER` |
-| automation / other | `AUTOMATION_PROSPECT` |
+
+Do **not** map ecoWise leads to `AUTOMATION_PROSPECT` (leftover from another Vectar line). Prefer deleting that option in Twenty Settings → Data model → Company → Lead Segment. Until deleted, sync workflows never write it.
 
 Social fields: capture only when literally public on the source page.
 Research and Maps writers may fill AI–AK when found; otherwise leave blank.
+
+## When Twenty CRM gets written
+
+Sheets is the working store. Twenty is empty until a human approves a row.
+
+1. Research / Maps / crawl **append** to `leads` only (`twenty_company_id` blank).
+2. Ayodele sets `review_status=Approved` on rows that pass quality review.
+3. Run inactive workflow **ecoWise CRM Sync Approved** (`nEfvYI9tLpAj1cfZ`).
+   It creates a Company in Twenty and writes back `twenty_company_id`.
+4. Draft Outreach / Sender stay separate. CRM write is **not** tied to send.
+
+Requires `config.twenty_base_url` (Contabo Twenty origin, no `/rest` suffix) and
+credential `Twenty CRM API`. MCP `twenty_crm` already has full R/W for ad-hoc checks.
 
 ## Positioning for notes / drafts
 
