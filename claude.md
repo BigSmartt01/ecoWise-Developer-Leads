@@ -43,3 +43,21 @@ Built Contabo workflows (inactive, not executed): Lead Research
 `1YyoJS2FAwcjM8wT`, Draft Outreach `lZO2wvNWYDfYmglg`, Outreach Sender
 `GEYU2oVoV0yIO3fZ`. Added `config` tab and Twenty-ready lead columns.
 Perplexity credential missing on instance; research path not tested.
+
+## 2026-12-03 — From: Grok (prompt.txt Exa / QEV / Maps)
+
+Ran standing inbox updates: Exa replaces Perplexity, QuickEmailVerification
+is the verifier, strong ICP gov rejects, Contabo secrets doc, Maps scaffold.
+
+- Scrubbed Exa key from `prompt.txt`. Rotate that key.
+- Contabo credential list (15): Sheets, OpenAI, Gmail, Crawl4AI, Twenty, etc.
+  No Exa, no QuickEmailVerification, no Google Places/Maps API credential.
+- Archived Perplexity research `1YyoJS2FAwcjM8wT` and prior sender
+  `GEYU2oVoV0yIO3fZ` (credential deps only; safe).
+- Created inactive workflows in Leads folder `BC3nXkEZIRMIxzcx`:
+  - Lead Research Exa `zmb74Y2JZ0hVQwMI`
+  - Outreach Sender + QEV `QYQXdFKp4X1vGOyL`
+  - Maps Leads `AINonShEKSPMZHJl`
+- Draft Outreach `lZO2wvNWYDfYmglg` left as-is.
+- No activation, no test runs (keys missing).
+- SDK mirrors in `workflows/ecowise_*.js`.

@@ -5,3 +5,18 @@ Use `prospecting` / `cold-email` for research and draft stages only.
 
 Contabo stack. Sheets first. Onboarding locked. No auto-send.
 Missing free credentials: build, do not test, list them at the end.
+
+## Status 2026-12-03
+
+Live Leads folder workflows (all inactive):
+
+| Name | ID |
+|---|---|
+| ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` |
+| ecoWise Lead Research (Exa) | `zmb74Y2JZ0hVQwMI` |
+| ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` |
+| ecoWise Outreach Sender (QEV) | `QYQXdFKp4X1vGOyL` |
+| ecoWise Maps Leads | `AINonShEKSPMZHJl` |
+
+Blocked on credentials: **Exa API**, **QuickEmailVerification API**, **Google Places API**.
+See `docs/n8n_secrets_on_contabo.md` and the checklist in `docs/improvements.md`.

@@ -2,3 +2,23 @@
 
 Paste n8n node JSON, test notes, and execution IDs here.
 Agents read this file instead of asking for a retype.
+
+## 2026-12-03 instructions (sanitized)
+
+Email verifier: QuickEmailVerification
+- GET https://api.quickemailverification.com/v1/verify?email=EMAIL&apikey=API_KEY
+- Ayodele adds the API key into the n8n credential / HTTP node after the graph is built.
+- Do not put the raw key in git.
+
+Research search: use Exa AI instead of Perplexity
+- POST https://api.exa.ai/search
+- Header: x-api-key
+- Body includes query, type auto, numResults, contents.text true
+- Store the key in an n8n credential or Contabo env, never in node JSON committed to git.
+- SECURITY: an Exa key was pasted into this inbox earlier. Rotate that key in the Exa dashboard.
+
+Google Places / Maps credentials: Ayodele says they are already on Contabo n8n.
+
+Lead quality: strong ICP filter required. Do not cold-email ministries, agencies, or generic renewable-linked government bodies. Classify into developer / asset_owner / C&I / installer with enough evidence before draft or send.
+
+API keys: prefer Contabo n8n environment variables / credentials over hardcoding in nodes.

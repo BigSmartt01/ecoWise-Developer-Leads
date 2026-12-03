@@ -2,7 +2,7 @@
 
 Status tags: `done` | `building` | `next` | `blocked` | `later` | `wont_now`
 
-Rules locked by Ayodele (2026-12-02):
+Rules locked by Ayodele (2026-12-02 / 2026-12-03):
 
 - Stack is Contabo for n8n, Crawl4AI, and Twenty CRM.
 - Sheets is the working lead store until leads are accurate enough; then migrate to Twenty.
@@ -14,6 +14,9 @@ Rules locked by Ayodele (2026-12-02):
 - Schedule, broad open-web hunting, and auto cold email send arrive step by step after research quality is solid.
 - Research agent is required. Approved-only sender is a separate workflow.
 - Filters: country first, then optional region/city; optional min/max kWp. City cannot activate without country.
+- Research search provider: **Exa** (not Perplexity).
+- Email verifier: **QuickEmailVerification**.
+- API keys: Contabo n8n credentials or `.env` (see `docs/n8n_secrets_on_contabo.md`).
 
 ---
 
@@ -26,6 +29,7 @@ Rules locked by Ayodele (2026-12-02):
 | P0.3 | Onboarding hard lock until go-ahead | `done` |
 | P0.4 | Sheets-first → Twenty-later migration contract | `done` |
 | P0.5 | Credential rule: build without test when key missing | `done` |
+| P0.6 | Contabo secrets / `.env` pattern doc | `done` (`docs/n8n_secrets_on_contabo.md`) |
 
 ## Phase 1 — Data contract (Sheets → Twenty-ready)
 
@@ -36,17 +40,18 @@ Rules locked by Ayodele (2026-12-02):
 | P1.3 | Document column → Twenty Company field map | `done` (`docs/data_contract.md`) |
 | P1.4 | Eligibility gates from knowledge base (NG, 10 kWp–15 MWp default) | `done` (defaults in config) |
 
-## Phase 2 — Research agent (Perplexity)
+## Phase 2 — Research agent (Exa)
 
 | ID | Item | Status |
 |---|---|---|
-| P2.1 | Build `ecoWise Lead Research` workflow in Leads folder | `done` (`1YyoJS2FAwcjM8wT`) |
+| P2.1 | Build `ecoWise Lead Research` workflow in Leads folder | `done` (`zmb74Y2JZ0hVQwMI`, Exa rewrite; old Perplexity `1YyoJS2FAwcjM8wT` archived) |
 | P2.2 | System prompt from knowledge base + compliant research rules | `done` (`prompts/lead_research_system.md`) |
 | P2.3 | Read `config` filters into the research brief | `done` |
 | P2.4 | Parse candidates → validate → append `leads` + `sources_log` | `done` (built, untested) |
-| P2.5 | Bind Perplexity credential and prove one run | `blocked` |
+| P2.5 | Hard ICP reject: ministries, MDAs, NERC, REA-as-agency, associations-without-assets | `done` (classifier + Code blocklist) |
+| P2.6 | Bind Exa credential and prove one run | `blocked` |
 
-Credential needed: create n8n credential type **`perplexityApi`**, name it **`Perplexity account`**, bind it on node `Perplexity Lead Research`, then say continue.
+Credential needed: create Contabo credential **httpTemplatedCustomAuth** named **Exa API** with header template `{"headers":{"x-api-key":"{{api_key}}"}}`, bind on node `Exa Search`, then say continue. Rotate any Exa key that was pasted into chat/`prompt.txt`.
 
 ## Phase 3 — Crawl path hardening (existing workflow)
 
@@ -65,26 +70,30 @@ Credential needed: create n8n credential type **`perplexityApi`**, name it **`Pe
 | P4.1 | Draft generator: Hook → Challenge → Takeaway → Invitation | `done` (`lZO2wvNWYDfYmglg`, untested) |
 | P4.2 | ecoWise HTML template with logo | `done` (`templates/outreach_email.html` + inline wrap) |
 | P4.3 | Write drafts into lead row; never send from draft workflow | `done` |
-| P4.4 | Separate `ecoWise Outreach Sender` for `approved_to_send=TRUE` | `done` (`GEYU2oVoV0yIO3fZ`, untested) |
+| P4.4 | Separate `ecoWise Outreach Sender` for `approved_to_send=TRUE` | `done` (`QYQXdFKp4X1vGOyL`; old `GEYU2oVoV0yIO3fZ` archived) |
 | P4.5 | Live send test after Ayodele approves a row | `later` |
 
-## Phase 5 — Email verification
+## Phase 5 — Email verification (QuickEmailVerification)
 
 | ID | Item | Status |
 |---|---|---|
 | P5.1 | Add `email_status` / `email_checked_at` columns | `done` |
-| P5.2 | Wire a free/cheap verifier | `later` / `blocked` until Ayodele names the verifier |
-| P5.3 | Sender blocks when verification enabled and status not valid | `done` (gate built; verifier not wired) |
+| P5.2 | Wire QuickEmailVerification into sender | `done` (built; credential placeholder) |
+| P5.3 | Sender blocks when verification enabled and status not valid | `done` |
+
+Credential needed: create **httpTemplatedCustomAuth** named **QuickEmailVerification API** with query template `{"qs":{"apikey":"{{api_key}}"}}`, bind on node `QuickEmailVerification`. Set `config.email_verification_enabled=TRUE` when ready to enforce.
 
 ## Phase 6 — Google Maps lead generation
 
 | ID | Item | Status |
 |---|---|---|
 | P6.1 | Feasibility note | `done` (yes, separate channel) |
-| P6.2 | Separate Maps harvest workflow → same `leads` schema | `later` |
-| P6.3 | Google Places / Maps credential | `blocked` |
+| P6.2 | Separate Maps harvest workflow → same `leads` schema | `done` (`AINonShEKSPMZHJl`, untested) |
+| P6.3 | Bind Google Places credential and prove one run | `blocked` |
 
-**Decision:** Yes. Multiple discovery channels are better when they share one Twenty-ready schema and the same `config` filters. Maps helps installers and C&I EPCs with public listings. It is weak for REA award-only developers. Keep Maps as its own workflow (`source_channel=maps`), not mixed into Perplexity.
+**Decision:** Multiple discovery channels share one Twenty-ready schema and the same `config` filters. Maps helps installers and C&I EPCs with public listings. Keep Maps as its own workflow (`source_channel=maps`).
+
+Credential note: no Places/Maps API credential appeared in Contabo credential list (2026-12-03). Create **httpTemplatedCustomAuth** named **Google Places API** with `{"qs":{"key":"{{api_key}}"}}`, or rebind if the key lives under another name / Contabo env `GOOGLE_MAPS_API_KEY`.
 
 ## Phase 7 — Later product features
 
@@ -102,9 +111,12 @@ Credential needed: create n8n credential type **`perplexityApi`**, name it **`Pe
 | Name | ID | Role | Active |
 |---|---|---|---|
 | ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` | Crawl curated sources | false |
-| ecoWise Lead Research | `1YyoJS2FAwcjM8wT` | Perplexity research | false |
+| ecoWise Lead Research | `zmb74Y2JZ0hVQwMI` | Exa + OpenAI ICP → Sheets | false |
 | ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` | Draft only | false |
-| ecoWise Outreach Sender | `GEYU2oVoV0yIO3fZ` | Approved send only | false |
+| ecoWise Outreach Sender | `QYQXdFKp4X1vGOyL` | QEV gate + approved Gmail send | false |
+| ecoWise Maps Leads | `AINonShEKSPMZHJl` | Places → Sheets | false |
+
+Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ`.
 
 ## Credential checklist
 
@@ -112,16 +124,17 @@ Credential needed: create n8n credential type **`perplexityApi`**, name it **`Pe
 |---|---|---|
 | Google Sheets | yes | reuse |
 | Crawl4AI Local | yes | reuse |
-| OpenAI | yes | draft workflow |
-| Gmail account | yes | sender workflow |
+| OpenAI | yes | research classify + draft |
+| Gmail account | yes | sender |
 | Twenty CRM API | yes | hold until migration |
-| Perplexity API | **no** | create `perplexityApi` as **Perplexity account** |
-| Email verifier | unknown | name a free verifier when ready |
-| Google Places / Maps | unknown | only for Phase 6 |
+| Exa API | **no** | create `httpTemplatedCustomAuth` **Exa API** |
+| QuickEmailVerification API | **no** | create `httpTemplatedCustomAuth` **QuickEmailVerification API** |
+| Google Places / Maps | **no** in list | create or rebind Places key |
+| Perplexity API | n/a | retired for this project |
 
-## Next after you add Perplexity
+## Next after you add Exa
 
-1. Bind credential on `ecoWise Lead Research`
+1. Bind **Exa API** on `ecoWise Lead Research` → node `Exa Search`
 2. Run once with `config.country=Nigeria`
-3. Review `leads` quality
-4. Mark P2.5 `done`, commit, then Phase 3 or draft proof
+3. Review `leads` quality (no ministries)
+4. Mark P2.6 `done`, then draft proof or Maps bind

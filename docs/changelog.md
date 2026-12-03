@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 — Exa research, QEV sender, Maps channel
+
+- Scrubbed an exposed Exa key from `prompt.txt`; rotate that key in the Exa dashboard.
+- Documented Contabo credential / `.env` pattern in `docs/n8n_secrets_on_contabo.md`.
+- Archived Perplexity `ecoWise Lead Research` `1YyoJS2FAwcjM8wT`.
+- Created Exa + OpenAI ICP research workflow `zmb74Y2JZ0hVQwMI` (inactive) with hard gov/MDA rejects.
+- Archived prior sender `GEYU2oVoV0yIO3fZ`.
+- Created QEV-gated sender `QYQXdFKp4X1vGOyL` (inactive); needs QuickEmailVerification credential.
+- Created Maps channel `AINonShEKSPMZHJl` (inactive); Places credential not found on Contabo list.
+- SDK sources under `workflows/ecowise_lead_research_exa.js`, `ecowise_outreach_sender.js`, `ecowise_maps_leads.js`.
+- No activation, no proof runs (missing Exa / QEV / Places keys).
+
 ## 2026-12-02 — Roadmap lock, Sheets contract, research + draft + sender scaffolds
 
 - Locked Contabo stack, Sheets-first, onboarding untouched, no architect-only
