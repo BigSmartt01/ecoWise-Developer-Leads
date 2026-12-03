@@ -82,3 +82,13 @@ Workflows still inactive. Proof runs not executed yet.
 - Exec 338 success. `leads` grew 6 → 12 data rows. Orgs: Starsight, Lekki Solar,
   Pawa, Daystar, CrossBoundary, Paras. No ministries. Still inactive / no send.
 - Snapshot: `workflows/ecoWise Lead Research.json`. P2.6 marked done.
+
+### Later — carbon-credit notes + email mockup
+
+- Ayodele flagged research `notes` pitching supply/O&M. ecoWise is carbon
+  credits only (knowledge base). Live Research prompts + Validate sanitizer
+  updated; sheet AH8:AH13 rewritten to carbon openers.
+- Exa queries rotate daily; LinkedIn win keywords; classifier asks for social
+  handles when public.
+- Email mockup: `templates/outreach_email_mockup.html` verified in Playwright
+  with logo (`docs/assets/ecoWise_by_Vectar.png` 200 OK).

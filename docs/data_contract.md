@@ -51,6 +51,18 @@ Legacy columns (A–P) stay for the existing crawl workflow. New columns
 | draft_subject / draft_body_* | Note on Company |
 | approved_to_send | custom flag before sender |
 | twenty_company_id | Twenty record id after migration |
+| linkedin_url | LinkedIn URL (planned column) |
+| instagram_username | Instagram handle (planned column) |
+| x_username | X / Twitter handle (planned column) |
+
+Social fields: capture only when literally public on the source page.
+Until dedicated sheet columns exist, research may append them onto `notes`.
+
+## Positioning for notes / drafts
+
+ecoWise is carbon credits / climate finance (digital MRV) only.
+`notes` and draft copy must never pitch equipment supply, manufacturing,
+module sales, O&M subcontracting, or solar co-development.
 
 ## Filter rules (deterministic)
 

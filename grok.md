@@ -18,6 +18,6 @@ Live Leads folder workflows (all inactive):
 | ecoWise Outreach Sender (QEV) | `QYQXdFKp4X1vGOyL` |
 | ecoWise Maps Leads | `AINonShEKSPMZHJl` |
 
-Credentials bound: `Exa AI APIKey`, `QuickEmailVerification API Key`, `GooglePlaces`.
-Exa proof done (exec 338, 6 leads on sheet). Maps proof still pending.
-Still inactive / no auto-send. See `docs/n8n_secrets_on_contabo.md`.
+Exa proof done. Research angles locked to carbon credits. Email mockup ready.
+Next: Maps proof, personalized draft quality, social columns, Twenty CRM fields.
+Still inactive / no auto-send.

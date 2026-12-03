@@ -52,17 +52,45 @@ const minKw = Number(cfg.min_capacity_kwp || 10);
 const maxKw = Number(cfg.max_capacity_kwp || 15000);
 const maxCand = Number(cfg.research_max_candidates || 8);
 const lanes = cfg.lanes || 'developer,asset_owner,c_and_i,installer';
-const queries = [
-  'solar mini-grid developer awarded OR commissioned ' + place,
-  'commercial industrial C&I rooftop solar EPC OR installer ' + place,
-  'solar asset owner OR IPP solar plant ' + place + ' kWp OR MW'
+// Rotate query emphasis slightly each run so Exa keeps expanding reach.
+const dayBucket = Math.floor(Date.now() / 86400000) % 4;
+const queryBanks = [
+  [
+    'linkedin solar commissioned OR "successfully installed" OR "project completed" ' + place,
+    'C&I rooftop solar EPC OR installer commissioned kWp OR MW ' + place,
+    'mini-grid developer awarded OR commissioned ' + place
+  ],
+  [
+    'site:linkedin.com/posts solar PPA OR hybrid OR "went live" ' + place,
+    'solar asset owner OR IPP OR RESCO plant commissioned ' + place + ' kWp OR MW',
+    'brewery OR factory OR warehouse solar installation ' + place
+  ],
+  [
+    'solar hybrid storage commissioned Guzape OR Lekki OR Abuja OR Lagos Nigeria',
+    'EPC solar "MW installed" OR "projects delivered" Nigeria West Africa',
+    'captive industrial solar plant Nigeria developer OR RESCO'
+  ],
+  [
+    'REA NEP mini-grid developer consortium Nigeria private company',
+    'commercial industrial solar O&M portfolio Nigeria kWp',
+    'linkedin solar win OR milestone OR commissioning Nigeria developer OR EPC'
+  ]
 ];
+const queries = queryBanks[dayBucket];
+const user_prompt = [
+  'Find private-sector solar developers, asset owners, C&I solar operators, and installers/EPCs in ' + place + '.',
+  'Prefer public project wins: commissioned sites, PPAs, hybrid installs, LinkedIn posts about installation success, capacity between ' + minKw + ' and ' + maxKw + ' kWp when stated.',
+  'Include LinkedIn company or post URLs when they name the operating company.',
+  'Exclude ministries, government agencies, regulators, and associations-without-assets.',
+  'These orgs are research targets for carbon-credit / climate-finance conversations only (ecoWise), never for equipment sales or EPC subcontracting.'
+].join(' ');
 return [{
   json: {
     cfg, country, region, city, place, minKw, maxKw, maxCand, lanes,
     query: queries.join(' ; '),
     queries,
-    user_prompt: 'Find private-sector solar developers, asset owners, C&I solar operators, and installers/EPCs in ' + place + ' with public project signals. Prefer capacity between ' + minKw + ' and ' + maxKw + ' kWp when stated. Exclude ministries, government agencies, regulators, and associations-without-assets.'
+    dayBucket,
+    user_prompt
   }
 }];`
     }
@@ -82,7 +110,7 @@ const exaSearch = node({
       genericAuthType: 'httpHeaderAuth',
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: expr('={{ JSON.stringify({ query: $json.user_prompt, type: "auto", numResults: 12, contents: { text: true } }) }}'),
+      jsonBody: expr('={{ JSON.stringify({ query: $json.queries.join(" OR "), type: "auto", numResults: 15, contents: { text: true } }) }}'),
       options: { timeout: 60000 }
     },
     credentials: {
@@ -150,27 +178,16 @@ const classify = node({
       text: expr('={{ $json.classify_input }}'),
       hasOutputParser: false,
       options: {
-        systemMessage: `You classify public web sources into ecoWise outbound leads for Vectar Energy Limited.
-
-ALLOWED lanes only:
-- developer (builds/owns solar projects to sell/operate)
-- asset_owner (owns operating solar assets)
-- c_and_i (commercial/industrial site with solar for own use / C&I offtaker)
-- installer (EPC / installer / RESCO doing C&I or mini-grid work)
-
-HARD REJECT (never return as a lead):
-- Federal/state ministries (e.g. Ministry of Power), MDAs, regulators (NERC), REA/NEP as agencies, local governments
-- Pure associations with no operating asset (e.g. REAN as the org itself) unless the page names a member company with a project
-- News publishers as the organization
-- Random people without a company
-- Any org where the only link to renewables is policy, governance, or "linked to the sector"
-
-KEEP only if there is a public company/project signal and a real source URL from the pack.
-Respect filters.country / region / city. Do not invent capacity. capacity_kwp only when unambiguous.
-developer_type from REA set when possible: Renewable Energy Developer, EPC Contractor, RESCO, IPP, DISCO, Technical Consultant, Other.
+        systemMessage: `You classify public web sources into ecoWise leads for Vectar Energy Limited.
+ecoWise ONLY sells carbon-credit / climate-finance access for distributed solar (digital MRV). Never pitch module supply, inverter sales, EPC subcontracting, O&M contracts, manufacturing, or co-developing solar plants.
+ALLOWED lanes: developer, asset_owner, c_and_i, installer.
+HARD REJECT ministries/MDAs/NERC/REA-as-agency/local governments; associations without assets; news publishers as the org; people without a company.
+KEEP private-sector orgs with a project signal and source_url from the pack. Prefer LinkedIn win/commission posts when they name the company. Do not invent capacity or contacts.
+suggested_angle: one short human opener about carbon revenue / climate finance for THEIR named signal. Peer tone. No prices or issuance promises. Never suggest Vectar as a supplier or EPC partner.
+When public on the page, fill linkedin_url, instagram_username, x_username; else leave blank.
 Return JSON only:
-{"candidates":[{"organization_name":"","developer_type":"","lane":"","country":"","region_or_state":"","city":"","signal_summary":"","capacity_mentioned":"","capacity_kwp":0,"program_reference":"","location_mentioned":"","public_email":"","public_phone":"","public_website":"","source_url":"","suggested_angle":"","reject_reason":""}],"rejected":[{"organization_name":"","reason":""}]}
-Use capacity_kwp only as number when known; otherwise omit it. Empty candidates array is fine.`
+{"candidates":[{"organization_name":"","developer_type":"","lane":"","country":"","region_or_state":"","city":"","signal_summary":"","capacity_mentioned":"","capacity_kwp":0,"program_reference":"","location_mentioned":"","public_email":"","public_phone":"","public_website":"","linkedin_url":"","instagram_username":"","x_username":"","source_url":"","suggested_angle":""}],"rejected":[{"organization_name":"","reason":""}]}
+Omit capacity_kwp when unknown. Cap at filters.maxCand.`
       }
     },
     subnodes: { model }
@@ -289,7 +306,24 @@ for (const c of list) {
       sent_at: '',
       twenty_company_id: '',
       research_brief: String(brief.user_prompt || ''),
-      notes: String(c.suggested_angle || '')
+      linkedin_url: String(c.linkedin_url || '').trim(),
+      instagram_username: String(c.instagram_username || '').trim(),
+      x_username: String(c.x_username || '').trim(),
+      notes: (function () {
+        let angle = String(c.suggested_angle || '').trim();
+        const bad = /(supply|O\&M|subcontract|module|inverter sales|manufactur|co-develop|equipment sales|EPC partner for supply)/i;
+        if (!angle || bad.test(angle)) {
+          angle = 'Ask about carbon revenue on their ' + (String(c.capacity_mentioned || c.signal_summary || 'solar asset').slice(0, 80)) + ' — ecoWise digital MRV / climate finance only.';
+        }
+        const bits = [];
+        const li = String(c.linkedin_url || '').trim();
+        const ig = String(c.instagram_username || '').trim();
+        const xu = String(c.x_username || '').trim();
+        if (li) bits.push('linkedin:' + li);
+        if (ig) bits.push('ig:@' + ig.replace(/^@/, ''));
+        if (xu) bits.push('x:@' + xu.replace(/^@/, ''));
+        return bits.length ? angle + ' | ' + bits.join(' ') : angle;
+      })()
     }
   });
 }

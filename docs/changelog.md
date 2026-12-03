@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-03 — Carbon-credit positioning + email mockup
+
+- Research classifier / Validate now force carbon-credit angles only (ecoWise
+  digital MRV / climate finance). Blocks supply, O&M, manufacturing pitches.
+- Exa query banks rotate daily; prefer LinkedIn win/commission signals; 15 hits.
+- Soft-capture linkedin / Instagram / X when public (on notes until columns land).
+- Rewrote `notes` on the 6 Exa lead rows to carbon-credit openers.
+- Added `templates/outreach_email_mockup.html` (+ PNG) with ecoWise logo brand.
+- Documented planned social columns in `docs/data_contract.md`.
+
 ## 2026-12-03 — Exa research proof (exec 338)
 
 - Root cause of exec 337: `Has Candidates?` used `_empty notTrue`, which sent
