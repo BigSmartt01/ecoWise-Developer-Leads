@@ -18,3 +18,8 @@ secrets/
 
 skills-lock.json
 
+
+# local scratch artifacts
+_*.json
+_mcpcall.py
+__pycache__/

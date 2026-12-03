@@ -33,7 +33,7 @@ const buildBrief = node({
   config: {
     name: 'Build Research Queries',
     parameters: {
-      jsCode: `// Why Code: turn config filters into Exa queries and classifier rules.
+      jsCode: `// Why Code: turn config filters into Exa queries and classifier rules (templates editable on config tab).
 const rows = $input.all().map(i => i.json);
 const cfg = {};
 for (const r of rows) {
@@ -52,41 +52,71 @@ const minKw = Number(cfg.min_capacity_kwp || 10);
 const maxKw = Number(cfg.max_capacity_kwp || 15000);
 const maxCand = Number(cfg.research_max_candidates || 8);
 const lanes = cfg.lanes || 'developer,asset_owner,c_and_i,installer';
-// Rotate query emphasis slightly each run so Exa keeps expanding reach.
-const dayBucket = Math.floor(Date.now() / 86400000) % 4;
-const queryBanks = [
-  [
-    'linkedin solar commissioned OR "successfully installed" OR "project completed" ' + place,
-    'C&I rooftop solar EPC OR installer commissioned kWp OR MW ' + place,
-    'mini-grid developer awarded OR commissioned ' + place
-  ],
-  [
-    'site:linkedin.com/posts solar PPA OR hybrid OR "went live" ' + place,
-    'solar asset owner OR IPP OR RESCO plant commissioned ' + place + ' kWp OR MW',
-    'brewery OR factory OR warehouse solar installation ' + place
-  ],
-  [
-    'solar hybrid storage commissioned Guzape OR Lekki OR Abuja OR Lagos Nigeria',
-    'EPC solar "MW installed" OR "projects delivered" Nigeria West Africa',
-    'captive industrial solar plant Nigeria developer OR RESCO'
-  ],
-  [
-    'REA NEP mini-grid developer consortium Nigeria private company',
-    'commercial industrial solar O&M portfolio Nigeria kWp',
-    'linkedin solar win OR milestone OR commissioning Nigeria developer OR EPC'
-  ]
-];
-const queries = queryBanks[dayBucket];
-const user_prompt = [
-  'Find private-sector solar developers, asset owners, C&I solar operators, and installers/EPCs in ' + place + '.',
-  'Prefer public project wins: commissioned sites, PPAs, hybrid installs, LinkedIn posts about installation success, capacity between ' + minKw + ' and ' + maxKw + ' kWp when stated.',
-  'Include LinkedIn company or post URLs when they name the operating company.',
+const brands = cfg.research_brand_seeds || 'Felicity Solar, SunKing, Greenlight Planet, Arnergy, Daystar, Lumos, CrossBoundary, Starsight';
+
+function fill(tpl) {
+  let s = String(tpl || '');
+  const pairs = [
+    ['{country}', country],
+    ['{region_or_state}', region],
+    ['{city}', city],
+    ['{place}', place],
+    ['{min_capacity_kwp}', String(minKw)],
+    ['{max_capacity_kwp}', String(maxKw)],
+    ['{brands}', brands]
+  ];
+  for (const [a, b] of pairs) s = s.split(a).join(b);
+  return s;
+}
+
+let queries = [];
+const customExa = fill(cfg.research_exa_queries || '').trim();
+if (customExa) {
+  queries = customExa.split(';').map(s => s.trim()).filter(Boolean);
+} else {
+  const dayBucket = Math.floor(Date.now() / 86400000) % 4;
+  const queryBanks = [
+    [
+      'linkedin solar commissioned OR "successfully installed" OR "project completed" ' + place,
+      'C&I rooftop solar EPC OR installer commissioned kWp OR MW ' + place,
+      'mini-grid developer awarded OR commissioned ' + place,
+      brands.split(',').slice(0, 4).map(b => b.trim()).filter(Boolean).join(' OR ') + ' solar Nigeria'
+    ],
+    [
+      'site:linkedin.com/posts solar PPA OR hybrid OR "went live" ' + place,
+      'solar asset owner OR IPP OR RESCO plant commissioned ' + place + ' kWp OR MW',
+      'brewery OR factory OR warehouse solar installation ' + place
+    ],
+    [
+      'solar hybrid storage commissioned Guzape OR Lekki OR Abuja OR Lagos Nigeria',
+      'EPC solar "MW installed" OR "projects delivered" Nigeria West Africa',
+      'captive industrial solar plant Nigeria developer OR RESCO'
+    ],
+    [
+      'REA NEP mini-grid developer consortium Nigeria private company',
+      'commercial industrial solar portfolio Nigeria kWp carbon OR climate',
+      'linkedin solar win OR milestone OR commissioning Nigeria developer OR EPC'
+    ]
+  ];
+  queries = queryBanks[dayBucket];
+}
+
+const defaultPrompt = [
+  'Find private-sector solar developers, asset owners, C&I solar operators, installers/EPCs, and major solar brands/distributors in ' + place + '.',
+  'Must try to surface well-known names when public: ' + brands + '.',
+  'Prefer sources that include a public email (info@, contact@, sales@, support@) or a Contact page with a visible email.',
+  'Prefer public project wins: commissioned sites, PPAs, hybrid installs, LinkedIn posts, capacity between ' + minKw + ' and ' + maxKw + ' kWp when stated.',
   'Exclude ministries, government agencies, regulators, and associations-without-assets.',
   'These orgs are research targets for carbon-credit / climate-finance conversations only (ecoWise), never for equipment sales or EPC subcontracting.'
 ].join(' ');
+
+const tpl = fill(cfg.research_query_template || '').trim();
+const user_prompt = tpl || defaultPrompt;
+const dayBucket = Math.floor(Date.now() / 86400000) % 4;
+
 return [{
   json: {
-    cfg, country, region, city, place, minKw, maxKw, maxCand, lanes,
+    cfg, country, region, city, place, minKw, maxKw, maxCand, lanes, brands,
     query: queries.join(' ; '),
     queries,
     dayBucket,

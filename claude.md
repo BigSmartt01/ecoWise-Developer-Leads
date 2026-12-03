@@ -107,3 +107,14 @@ Workflows still inactive. Proof runs not executed yet.
   to `organization_name` notEmpty.
 - Manual Maps proof exec `342` success: 8 installer leads appended
   (rows 14–21). Still inactive / no send.
+
+### Later — emails, Draft templates, CRM-on-approve, Maps cleanup
+
+- Ayodele: research OK but emails critical; Felicity/SunKing missing; CRM
+  expected sooner; remove AUTOMATION_PROSPECT; clean Maps names; dedupe.
+- CRM policy: write on Sheets `review_status=Approved` (not on append, not on send).
+- Built inactive `ecoWise CRM Sync Approved` `nEfvYI9tLpAj1cfZ`; needs
+  `config.twenty_base_url`. Twenty MCP R/W already proven.
+- Research + Maps: brand seeds, email-weighted classify/validate, sheet dedupe,
+  Maps SEO name cleaner. Draft Outreach uses Claude segment shells + Haiku.
+- Stopped ecoWise mapping to AUTOMATION_PROSPECT (delete option in Twenty UI).

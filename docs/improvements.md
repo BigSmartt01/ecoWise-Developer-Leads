@@ -98,7 +98,7 @@ Set `config.email_verification_enabled=TRUE` when ready to enforce QEV before se
 | P7.1 | Schedule trigger after research + crawl quality is proven | `later` |
 | P7.2 | Broader open-web hunting beyond curated sources + research briefs | `later` |
 | P7.3 | Auto cold email send (still from approved queue only) | `later` |
-| P7.4 | Twenty CRM migration once lead accuracy is accepted | `later` |
+| P7.4 | Twenty CRM migration once lead accuracy is accepted | `building` (sync-on-approve workflow live; needs `twenty_base_url`) |
 | P7.5 | WhatsApp or Telegram chatbot after leads + onboarding go-ahead | `later` |
 | P7.6 | Onboarding automation touch | `wont_now` |
 
@@ -111,6 +111,7 @@ Set `config.email_verification_enabled=TRUE` when ready to enforce QEV before se
 | ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` | Draft only | false |
 | ecoWise Outreach Sender | `QYQXdFKp4X1vGOyL` | QEV gate + approved Gmail send | false |
 | ecoWise Maps Leads | `AINonShEKSPMZHJl` | Places → Sheets | false |
+| ecoWise CRM Sync Approved | `nEfvYI9tLpAj1cfZ` | Approved Sheets → Twenty Company | false |
 
 Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ`.
 
@@ -130,8 +131,9 @@ Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ
 
 ## Next
 
-1. Human review of research rows 8–13 and maps rows 14–21 on `leads` (quality / ICP)
-2. Wire Draft Outreach to Claude segment templates + `role_paragraphs.md`
-3. Optional: smoke-create one real Company from a reviewed lead (write back `twenty_company_id`)
-4. Tighten Maps displayName cleanup (e.g. Arnergy SEO title) before next run
+1. Set `config.twenty_base_url` then approve 1–2 research rows and run CRM Sync
+2. Re-run Lead Research (email hunt + Felicity/SunKing seeds); review new public emails
+3. Draft Outreach proof once a row has `public_email` + no draft yet
+4. Optional: Crawl4AI contact-page enrichment for website-with-no-email rows
+5. Delete Twenty `AUTOMATION_PROSPECT` option in Data model UI
 3. Leave all workflows inactive until Ayodele approves activation
