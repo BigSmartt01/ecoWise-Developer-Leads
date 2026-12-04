@@ -1,0 +1,184 @@
+# Standing inbox
+
+Paste n8n node JSON, test notes, and execution IDs here.
+Agents read this file instead of asking for a retype.
+
+## 2026-12-04 — from manual review
+
+1. Fix the stuck tool loop first, don't keep retrying it. Tell the CLI to stop pulling execution 427's full execution data (that's debug-level node I/O for a 17+ node workflow, of course it's oversized) and instead read the sheet directly — a plain get_values on leads!A1:AK20 is all that's needed to confirm the new rows.
+
+2. The duplicate-rows question is the important one, and there's a reason to expect the answer is yes. Nothing in ecoWise Developer Leads checks whether an organization already exists in leads before appending — ecoWise Lead Research has a ReadExistingLeads dedup step, but the Crawl4AI workflow never did. If the 8-source run re-scraped the same press release, it almost certainly re-appended Central Electricals, Eauxwell, etc. as new rows alongside the original 6 blank-schema ones. Tell the CLI to:
+
+Confirm this directly (compare organization_name values across all rows).
+If duplicates exist, add a dedup check to ecoWise Developer Leads mirroring ReadExistingLeads's pattern (skip appending any candidate whose organization_name + source_url already exists in leads) — this is a gap in the original design doc, not something the CLI missed.
+Decide row-by-row whether to delete the old blank-schema duplicate or the new 37-column one (keep whichever has more filled in — likely the new one, since Website Finder already ran against Central Electricals).
+
+3. Confirm Starsight's approved_to_send is still FALSE. The CLI reverted review_status to New after the live CRM test, but didn't mention approved_to_send. Since twenty_company_id is now populated on that row, future CRM Sync runs will correctly skip it either way — but you want to know for certain nothing is sitting one flip away from sending.
+
+4. Move the three test utilities out of Leads into a new Testing subfolder under ecoWise Developer Automation, so the production folder stays limited to the real pipeline — same reasoning as keeping the separate Smart Automations templates from getting confused with live workflows.
+
+On your two decisions, my read:
+
+7c: drop the custom State field. Nothing reads it for logic, the address composite already covers it, and it's empty right now — this is the cheapest moment to delete it that will ever exist.
+Fix 8: build it. Outreach status is sitting unused in a CRM you specifically want as the system of record. Keep the placeholder convention, but have the CLI use lastName: "<organization_name> (auto)" instead of the bare org name, so it's unmistakably a placeholder the moment anyone looks at the contact list.
+## 2026-12-04 09:31 — agent status after execution
+
+All four review items are answered, and both fixes now have live proof.
+
+1. Tool loop: dropped. Execution payloads are debug-level node I/O — I stopped
+   pulling 427's blob and read `leads!A1:AN34` / `sources_log` directly instead.
+
+2. Duplicates: **there were none.** 31 lead rows, zero repeated
+   `organization_name` values (Central Electricals, Eauxwell etc. each appear
+   once). The dedup gap was still real, so `ecoWise Developer Leads` now has
+   `Read Existing Leads` → `Skip Duplicate Leads` before the loop: candidates are
+   keyed on `organization_name|source_url` (lowercased, punctuation folded,
+   `dev`→`development`), and when every candidate in a batch is a dupe the node
+   emits a sentinel so the source loop still advances. `sources_log` now records
+   `ok_duplicates_only` (with note "all candidates already in leads") so a
+   duplicate-only batch is visible instead of looking like an empty crawl.
+   Verified by replaying the node code against real lead keys: exact dupe and
+   case/space variant are dropped, a new org and a same-org/different-url are
+   kept, in-batch duplicates collapse to one. Runs 458/459 exercised the new
+   nodes end to end (8 sources logged each time, all `ok_no_candidates` — the
+   LLM extraction returned nothing on this pass, so the dupe branch was not hit).
+
+3. Starsight: `approved_to_send = FALSE`, `review_status = New`,
+   `twenty_company_id` blank. Nothing is one flip away from sending. Only Approved
+   row in the sheet is Sun King (sender is disabled in config anyway).
+
+4. Testing subfolder: done earlier — Test Runner, Config Setter, Lead Field
+   Setter now live in **Testing** (`ge5d430gdRUDo1GS`).
+
+Fix 7c: `State` custom field deleted from Twenty; `address.addressState` is the
+only state carrier now.
+
+Fix 8: built **and run**. First real run 452 failed with Twenty
+`400 BadRequestException — duplicate entry ... unique constraint company.IDX_UNIQUE…`,
+i.e. Sun King already existed in the CRM while the sheet had no id. Reworked:
+- `Select Approved Missing CRM` now returns Approved rows needing *either* a
+  company or a person (`_needs_company` / `_needs_person`).
+- New IF `Lead Needs Company?`: true → `Create Company Twenty` (existing chain),
+  false → straight to `Create Person Twenty`.
+- Both POST nodes set to `continueRegularOutput`; failures land in `notes` as
+  `twenty_company_create_failed` / `twenty_person_create_failed` instead of
+  killing the batch.
+- Attach nodes no longer leak `value`, `twenty_base_url`, `_needs_*` into the
+  Sheets write.
+Run 461 result: person `da4b7221-6494-410e-856a-054542903e14` created as
+"Sun King Nigeria (auto)", email `ng-partnershipmgt@sunking.com`,
+`companyId b8494205-1fd8-41ac-9753-dda1587bfe83`, `outreachStatus NEW`; sheet
+`leads!AL22` written with that id and `notes` tagged `twenty_person=…`.
+Temporary webhooks used for the tests were removed from both workflows.
+
+Leftover to clean: `leads` has two stray header columns at the end, `value` (AM)
+and `twenty_base_url` (AN), from earlier autoMap write-through. They are inert
+now that the Attach nodes strip those keys.
+
+## 2026-12-04 — test launch executed
+User approved: fix anything fixable, stagger the schedules, publish.
+
+1. Fixed what I could. `#ERROR!` phone cells `leads!M22/M24/M25` cleared
+(leading `+` parsed as formulas); CRM Sync now writes RAW with
+apostrophe-prefix so it can't recur. Stray headers AM/AN cleared.
+Config carries `pipeline_schedule_note`.
+
+2. Schedules: NOT parallel — n8n runs one node at a time per run and all
+workflows share Sheets/Twenty, so parallel starts would race on the same
+rows. Staggered UTC mornings instead:
+| Workflow | Trigger |
+|---|---|
+| Developer Leads | 06:00 |
+| Lead Research | 06:15 |
+| Maps Leads | 06:30 |
+| Website Finder | 07:00 |
+| Crawl4AI Enrich | 07:30 |
+| Draft Outreach | 08:00 |
+| CRM Sync Approved | 09:00 |
+| Outreach Sender | 09:30 |
+
+3. Published all 8 — every one is now `active: true`. Details:
+- Manual triggers kept, so ad-hoc runs still work.
+- Lead Research classification is rule-based (Anthropic gateway returns
+thinking-only JSON, bypass documented in changelog).
+- Sender is live but cannot send: `sender_enabled=FALSE` hard gate.
+Sun King row 22 (`approved_to_send=TRUE`) is the only sendable row and the
+gate blocks it; flip that key to TRUE only when real mail should flow.
+- Worth it check: every mail that ever goes out needs a human to flip
+`approved_to_send` first. Nothing auto-sends.
+
+Risk to know: Research/Enrich still depend on Exa + Anthropic credits.
+Fix 9 full end-to-end acceptance (one lead scan→enrich→draft→approve→sync)
+is still unrun — next manual run should prove it.
+
+## 2026-12-04 — Fix 9 run, partial pass, open defect
+
+Ran the acceptance chain on CrossBoundary Energy (row 12). Steps 1-5 pass:
+sourced with a full row and `lead_id`, website present, enrich filled
+email/phone/linkedin/instagram/x, draft generated on the same row, approval
+flipped. Step 6 (CRM sync) is partially working.
+
+PASSED (verified in Twenty API, not just the sheet):
+- Company created: `4f6382c1-903d-4852-af6a-9ca124406346`, name CrossBoundary
+  Energy, domain, address (Ibadan / Oyo / Enugu / Nigeria), LinkedIn, 7000 kWp,
+  `leadSegment=SOLAR_DEVELOPERS`, source URL correct.
+- `twenty_company_id` written back to `leads!AF12`.
+- Central Electricals: company `a383f3f6…` + person `44f622c0…`, both ids now
+  persisted on row 2 (`AF2` + `AL2`).
+- Sun King: company `b8494205…` + person `da4b7221…`, person id restored to
+  `AL22` after a bad run blanked it.
+
+BUGS FOUND AND FIXED IN CRM SYNC (`nEfvYI9tLpAj1cfZ`):
+1. `leadSegment` was sent as `DEVELOPER` (invalid). Twenty enum is
+   SOLAR_DEVELOPERS / C_I_OWNERS / ASSET_OWNERS / INSTALLER. Now mapped via
+   laneMap with `SOLAR_DEVELOPERS` default.
+2. Attach nodes blanked ids. `Attach Person Id` read `Loop CRM Rows` (stale) so
+   the freshly created company id was wiped on the person branch; both attach
+   nodes also prefixed ids with an apostrophe under RAW writes. Both now fall
+   back to the existing id and strip a leading apostrophe.
+3. Write-back nodes used `autoMapInputData` and clobbered neighbouring columns
+   (company write blanked `twenty_person_id`, person write blanked
+   `twenty_company_id`). Both now use explicit `defineBelow` column maps.
+4. `Create Person Twenty` had no base URL once the attach node stripped
+   `twenty_base_url`, so it built `undefined/rest/people`. URL now reads from
+   `Select Approved Missing CRM`.
+
+OPEN DEFECT (not fixed, needs your call):
+- `Create Person Twenty` returns 400 `duplicate entry ... unique constraint
+  person.IDX_UNIQUE_...` for CrossBoundary even though no person with
+  `contact@crossboundary.com` exists in `list_people` (7 people total) and a
+  filtered query on that email returns 0. The unique index is on the `emails`
+  composite field. Suspect a soft-deleted or index-stale row from the failed
+  14:44 run. Next step is either a `DELETE`/restore in the Twenty UI for that
+  email, or make the person create find-or-create: GET
+  `/rest/people?filter=emails.primaryEmail[eq]:<email>` and reuse the id when a
+  hit comes back. I did not build find-or-create because I could not reproduce
+  the underlying record from the API.
+- Until that is resolved, company creation works everywhere but person creation
+  is unreliable for leads whose email already tripped the constraint. Failures
+  are tagged in `notes` as `twenty_person_create_failed` and do not abort the
+  batch, so nothing is lost silently.
+
+OTHER NOTES
+- I burned time retrying `execute_workflow` with an `inputs` payload against a
+  manual trigger; the gateway rejects it ("does not accept inputs"). Manual and
+  schedule triggers must be called with `triggerNodeName` and no `inputs`.
+- `twenty_base_url` config is correct:
+  `https://crm.62.171.144.94.sslip.io`.
+- Row 26 (Felicity Solar) was briefly set to Approved during a false start and
+  reverted to `New`. No draft or CRM write happened for it.
+- Sheets reads: I used targeted small ranges only, no fan-out reads.
+- New CLAUDE.md rule noted: no Sheets read directly after a fan-out node;
+  `Read Leads` in CRM Sync is upstream of the loop so it stays `executeOnce`
+  true in effect. I set it false during debugging and it made no difference —
+  worth reverting to true on the next pass to stay inside the 60 reads/min quota.
+
+WHAT I WANT TO DO NEXT (in order)
+1. Resolve the person duplicate: inspect Twenty for soft-deleted people, then
+   add find-or-create to `Create Person Twenty`.
+2. Re-run CRM Sync once and confirm `AL12` gets a person id, completing Fix 9.
+3. Revert `Read Leads` to `executeOnce: true`.
+4. Clear the stale `twenty_person_create_failed` tags in `notes` on rows 2, 12,
+   22 once the person ids are confirmed.
+5. Attach the shared error workflow to all 8 published workflows — still not
+   done, and right now a failure is silent.

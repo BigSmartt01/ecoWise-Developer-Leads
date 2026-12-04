@@ -1,5 +1,71 @@
 # Changelog
 
+## 2026-12-04 — Fix 9 acceptance run (partial) + CRM sync repairs
+
+### Fixed in `ecoWise CRM Sync Approved`
+- **`leadSegment` enum.** Was posting `DEVELOPER`; Twenty only accepts
+  `SOLAR_DEVELOPERS`, `C_I_OWNERS`, `ASSET_OWNERS`, `INSTALLER`. Now mapped from
+  `lane` via `laneMap` with `SOLAR_DEVELOPERS` as default.
+- **Ids were blanked between steps.** `Attach Person Id` read the stale loop item,
+  so the freshly created company id was lost on the person branch, and RAW writes
+  stored ids with a leading apostrophe. Both attach nodes now fall back to the
+  existing id and strip any leading apostrophe.
+- **Write-back clobbered columns.** Both CRM write nodes used
+  `autoMapInputData`, so `Write twenty_company_id` blanked `twenty_person_id` and
+  vice versa. Both now use explicit `defineBelow` maps limited to `lead_id`,
+  the id columns and `notes`.
+- **`Create Person Twenty` had no base URL.** The attach node strips
+  `twenty_base_url`, so the person POST built `undefined/rest/people`. URL now
+  reads `twenty_base_url` from `Select Approved Missing CRM`.
+
+### Fix 9 result (CrossBoundary Energy, row 12)
+| Step | Result |
+|---|---|
+| Source row + `lead_id` | pass |
+| Website present | pass |
+| Enrich (email/phone/socials) | pass |
+| Draft on same row | pass |
+| Manual approval | pass |
+| Company in Twenty | pass, `4f6382c1-903d-4852-af6a-9ca124406346` |
+| `twenty_company_id` written back | pass, `leads!AF12` |
+| Person in Twenty | **fail**, open duplicate-constraint defect |
+
+Central Electricals (row 2) and Sun King (row 22) both have company and person
+ids persisted after the repairs.
+
+### Open defect
+`Create Person Twenty` returns 400 `duplicate entry ... unique constraint` on the
+`emails` composite for `contact@crossboundary.com`, yet `list_people` returns
+only 7 people and a filtered query on that email returns 0. Next step is to look
+for a soft-deleted row in the Twenty UI, then add find-or-create (GET by email,
+reuse the id on a hit). Failures stay tagged in `notes` and never abort the batch.
+
+## 2026-12-04 — Dedupe guard, State field removal, linked Person records
+
+### Added
+- **`ecoWise Developer Leads` dedupe guard.** `Read Existing Leads` →
+  `Skip Duplicate Leads` runs before the source loop. Candidates are keyed on
+  `organization_name|source_url` (lowercased, punctuation folded, `dev` →
+  `development`); an all-duplicate batch emits a sentinel so `Loop Sources` still
+  advances, and `sources_log` records `ok_duplicates_only`.
+- **Fix 8 — linked Person records in `ecoWise CRM Sync Approved`.** Approved leads
+  with a company but no person go straight to `Create Person Twenty`
+  (new `Lead Needs Company?` IF); the person is POSTed with
+  `lastName: "<organization_name> (auto)"`, the lead's public email/phone when
+  valid, `companyId` and `outreachStatus: NEW`, and the id is written to
+  `leads!twenty_person_id`. Company/person POSTs use `continueRegularOutput` so a
+  Twenty rejection is tagged in `notes` instead of aborting the batch.
+
+### Removed
+- **Fix 7c — custom `State` field** on the Twenty Company object. The address
+  composite (`address.addressState`) is the single source of truth.
+
+### Housekeeping
+- Test utilities (Test Runner, Config Setter, Lead Field Setter) moved to the
+  **Testing** subfolder; production folder holds the real pipeline only.
+- `leads` still carries two inert stray headers, `value` and `twenty_base_url`,
+  from earlier autoMap write-through; the Attach nodes now strip those keys. Cleared 2026-12-04 with user go-ahead.
+
 ## 2026-12-03 — Hardening pass: config-driven engine, working enrichment, safe toggles
 
 Everything below is live on Contabo and proven by manual executions. Nothing was

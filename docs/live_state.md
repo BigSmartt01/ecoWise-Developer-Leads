@@ -209,13 +209,22 @@ Base URL `https://crm.62.171.144.94.sslip.io`. Company object
 
 Live Company fields: Address, Annual Revenue, Created by, Creation date, Deleted
 at, Domain Name, Estimated Capacity kWp, Last update, Lead segment, LinkedIn,
-Name, Source URL, State, Updated by.
+Name, Source URL, Updated by.
+
+The custom `State` field was deleted on 2026-12-04 (Fix 7c). State lives only in
+the address composite as `address.addressState`.
 
 Lead segment values written: `SOLAR_DEVELOPERS`, `ASSET_OWNERS`, `C_I_OWNERS`,
 `INSTALLER`. `AUTOMATION_PROSPECT` is never written.
 
-People sync (Fix 8) is **suspended** on Ayodele's instruction. No Person records
-are created by any workflow.
+People sync (Fix 8) is **live** in `ecoWise CRM Sync Approved` as of 2026-12-04.
+When an Approved lead has a `twenty_company_id` but no `twenty_person_id`, the
+workflow POSTs `/rest/people` with `lastName: "<organization_name> (auto)"`, the
+lead's public email/phone when valid, `companyId`, and `outreachStatus: NEW`, then
+writes the returned id to `leads!AL`. Leads missing both ids still create the
+company first and the person straight after. Company and person POSTs are set to
+`continueRegularOutput`, so a Twenty rejection (e.g. the duplicate-company unique
+constraint) is tagged into `notes` and the loop keeps going.
 
 ## Drive
 
