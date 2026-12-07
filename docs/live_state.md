@@ -24,15 +24,15 @@ Last verified: 2026-12-07 (Contabo n8n, Google Sheets, Twenty CRM)
 | Workflow | ID | Status | Role | Verified Exec |
 |---|---|---|---|---|
 | `ecoWise Leads - Error Monitor` | `luflRG7nS0XawSOE` | **Published** | Catches unhandled failures across all 9 workflows -> Data Table + `sources_log` | Active |
-| `ecoWise Leads - Daily Orchestrator` | `hqvlwkPwoqrZ1msK` | Unpublished (ready) | Single 06:00 WAT daily trigger running stages 1-8 sequentially with fault isolation | `exec 896` |
-| `ecoWise Developer Leads` | `xc2ywAuGsGgiPy0n` | Unpublished (sub-workflow) | Curated Crawl4AI + SHA-256 Data Table cache + Gemini 3.1 Flash-Lite extraction | `exec 885` (9 leads), `exec 886` (6/6 cache hits) |
-| `ecoWise Lead Research` | `zmb74Y2JZ0hVQwMI` | Unpublished (sub-workflow) | Rotating Exa semantic search + Gemini 3.1 Flash-Lite structured ICP classification | `exec 863` (3 clean leads) |
-| `ecoWise Maps Leads` | `AINonShEKSPMZHJl` | Unpublished (sub-workflow) | Google Places (state-rotated, commercial EPC filter, `maps_enabled=FALSE` default) | `exec 857` (`skipped_disabled`) |
-| `ecoWise Website Finder` | `5H7pHyoUJr3mjVc1` | Unpublished (sub-workflow) | Official domain resolver with anti-hijack / anti-edu / anti-gov guardrails + social rescue | `exec 887` (5 clean domains) |
-| `ecoWise Crawl4AI Enrich` | `3KYjBPAVPY5pvQ3f` | Unpublished (sub-workflow) | Multi-page crawl (`/`, `/contact`, `/about`, `/team`), regex contacts, Gemini decision-maker extraction, `enriched_at` anti-starvation | `exec 889` (enriched), `exec 891` (0 re-crawls) |
-| `ecoWise Draft Outreach` | `lZO2wvNWYDfYmglg` | Unpublished (sub-workflow) | Plain-text 3-touch ecoWise sequence (GS23750 / SustainCERT economics, Segment A/B/C) | `exec 892` (8 clean 3-touch drafts) |
-| `ecoWise CRM Sync Approved` | `nEfvYI9tLpAj1cfZ` | Unpublished (sub-workflow) | Idempotent Find-or-Create Companies & named People in Twenty CRM (`defineBelow` write-back) | `exec 894` (created), `exec 895` (0 duplicates) |
-| `ecoWise Outreach Sender` | `QYQXdFKp4X1vGOyL` | Unpublished (sub-workflow) | Unified safe plain-text 3-touch sender with QEV, auto-suppression, role-inbox & daily cap gates | `exec 878` (`skipped_disabled`) |
+| `ecoWise Leads - Daily Orchestrator` | `hqvlwkPwoqrZ1msK` | **Published** (06:00 WAT) | Single 06:00 WAT daily trigger running stages 1-8 sequentially with fault isolation | `exec 896` |
+| `ecoWise Developer Leads` | `xc2ywAuGsGgiPy0n` | Published (sub-workflow, no schedule) | Curated Crawl4AI + SHA-256 Data Table cache + Gemini 3.1 Flash-Lite extraction | `exec 885` (9 leads), `exec 886` (6/6 cache hits) |
+| `ecoWise Lead Research` | `zmb74Y2JZ0hVQwMI` | Published (sub-workflow, no schedule) | Rotating Exa semantic search + Gemini 3.1 Flash-Lite structured ICP classification | `exec 863` (3 clean leads) |
+| `ecoWise Maps Leads` | `AINonShEKSPMZHJl` | Published (sub-workflow, no schedule) | Google Places (state-rotated, commercial EPC filter, `maps_enabled=FALSE` default) | `exec 857` (`skipped_disabled`) |
+| `ecoWise Website Finder` | `5H7pHyoUJr3mjVc1` | Published (sub-workflow, no schedule) | Official domain resolver with anti-hijack / anti-edu / anti-gov guardrails + social rescue | `exec 887` (5 clean domains) |
+| `ecoWise Crawl4AI Enrich` | `3KYjBPAVPY5pvQ3f` | Published (sub-workflow, no schedule) | Multi-page crawl (`/`, `/contact`, `/about`, `/team`), regex contacts, Gemini decision-maker extraction, `enriched_at` anti-starvation | `exec 889` (enriched), `exec 891` (0 re-crawls) |
+| `ecoWise Draft Outreach` | `lZO2wvNWYDfYmglg` | Published (sub-workflow, no schedule) | Plain-text 3-touch ecoWise sequence (GS23750 / SustainCERT economics, Segment A/B/C) | `exec 892` (8 clean 3-touch drafts) |
+| `ecoWise CRM Sync Approved` | `nEfvYI9tLpAj1cfZ` | Published (sub-workflow, no schedule) | Idempotent Find-or-Create Companies & named People in Twenty CRM (`defineBelow` write-back) | `exec 894` (created), `exec 895` (0 duplicates) |
+| `ecoWise Outreach Sender` | `QYQXdFKp4X1vGOyL` | Published (sub-workflow, no schedule) | Unified safe plain-text 3-touch sender with QEV, auto-suppression, role-inbox & daily cap gates | `exec 878` (`skipped_disabled`) |
 
 ## Archived Unsafe Utilities (Testing Folder)
 
@@ -44,4 +44,5 @@ Last verified: 2026-12-07 (Contabo n8n, Google Sheets, Twenty CRM)
 
 1. **Reconnect / swap sending mailbox:** The existing `Gmail account` OAuth token (`U5DD9YbGCER7pVwP`) is expired. Connect a warmed secondary sending domain (e.g. `ayodele@getecowise.io` via Gmail/SMTP with SPF, DKIM, DMARC) before setting `config.sender_enabled = TRUE`.
 2. **Review leads in Google Sheets:** Check `review_status` (`Approved`) and `approved_to_send` (`TRUE`) on qualified rows.
-3. **Publish `ecoWise Leads - Daily Orchestrator` (`hqvlwkPwoqrZ1msK`):** Only the Orchestrator needs to be published (worker workflows are invoked via `Execute Workflow` and stay unpublished). `ecoWise Leads - Error Monitor` is already published.
+3. **Done 2026-12-07:** Orchestrator and all 8 workers are published (n8n requires called sub-workflows to be published; workers have no schedule trigger so only the Orchestrator fires, daily 06:00 WAT). Mailbox is now `vectarMail` (Gmail OAuth). `sender_enabled` is still FALSE: flip it in the `config` tab to start sending. Every email is CC'd to `config.sender_cc_emails`.
+
