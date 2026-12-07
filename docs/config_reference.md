@@ -41,3 +41,5 @@ All runtime controls live in the `config` tab of Google Sheets (`1W_d1GdkVrR5Q7j
 | `require_public_email` | `FALSE` | When `TRUE`, skips leads without an email during discovery/drafting |
 | `sender_cc_emails` | `smart.ayodele@vectar.io` | CC on every outbound email. Semicolon-separated list. Blank = no CC. Recipient is auto-removed from CC |
 | `email_logo_url` | ecoWise logo raw URL | Logo in the HTML signature (`docs/assets/ecoWise_by_Vectar.png`). Blank = text-only signature |
+
+| `booking_url` | *(blank)* | Cal.com or Calendly URL for Programs Team 20-min calls (auto-prefills prospect email & site notes). Blank falls back to prefilled scheduling reply |
