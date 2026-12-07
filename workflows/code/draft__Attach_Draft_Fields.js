@@ -16,11 +16,15 @@ let subj = cleanText(out.draft_subject || '')
   .replace(/^re:\s*/i, '')
   .replace(/[!]+/g, '')
   .replace(/^["']|["']$/g, '')
-  .slice(0, 85);
-if (!subj) subj = 'Verified carbon revenue for ' + String(row.organization_name || 'your solar portfolio').slice(0, 45);
+  .slice(0, 95);
+if (!subj) subj = 'Extra Annual Revenue Sitting on ' + String(row.organization_name || 'Your Solar Site').slice(0, 45);
+// Guarantee first letter is capitalized (never bland all-lowercase subject)
+if (subj && subj === subj.toLowerCase()) {
+  subj = subj.replace(/\b([a-z])/g, m => m.toUpperCase());
+}
 
 const stripSig = txt => cleanText(txt)
-  .replace(/\n+\s*(reply\s+stop|if\s+this\s+is\s+not\s+relevant)[^\n]*$/i, '')
+  .replace(/\n+\s*(reply\s+stop|not\s+a\s+priority|if\s+this\s+is\s+not\s+relevant)[^\n]*$/i, '')
   .replace(/\n+\s*vectar\s+energy[^\n]*$/i, '')
   .replace(/\n+\s*(best|regards|thanks|warm\s+regards),?\s*\n+[^\n]{1,40}$/i, '')
   .replace(/\n+\s*(smart\s+)?ayodele\s*$/i, '')
