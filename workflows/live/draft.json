@@ -1,7 +1,7 @@
 {
   "id": "lZO2wvNWYDfYmglg",
   "name": "ecoWise Draft Outreach",
-  "active": false,
+  "active": true,
   "description": "Drafts personalized 3-touch plain-text ecoWise cold email sequences via Gemini with GS23750 proof points and strict anti-spam validation.",
   "parentFolderId": "BC3nXkEZIRMIxzcx",
   "settings": {
@@ -67,7 +67,7 @@
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
-          "name": "Google Sheets account"
+          "name": "ayosmart129Sheets"
         }
       }
     },
@@ -117,7 +117,7 @@
         304
       ],
       "parameters": {
-        "jsCode": "const row = $('Loop Draft Rows').item.json;\nconst out = $input.first().json.output || $input.first().json || {};\n\nconst cleanText = s => String(s || '')\n  .replace(/[\\u2014\\u2013]/g, '-')\n  .replace(/\\*\\*/g, '')\n  .replace(/\\.\\.+/g, '.')\n  .replace(/[ \\t]+\\n/g, '\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\nlet subj = cleanText(out.draft_subject || '')\n  .replace(/^re:\\s*/i, '')\n  .replace(/[!]+/g, '')\n  .replace(/^[\"']|[\"']$/g, '')\n  .toLowerCase()\n  .slice(0, 70);\nif (!subj) subj = 'carbon revenue for ' + String(row.organization_name || 'your solar portfolio').toLowerCase().slice(0, 35);\n\nconst body1 = cleanText(out.draft_body_text || '');\nconst body2 = cleanText(out.draft_followup_2 || '');\nconst body3 = cleanText(out.draft_followup_3 || '');\n\nreturn [{\n  json: {\n    lead_id: row.lead_id,\n    segment: row.segment,\n    draft_subject: subj,\n    draft_body_text: body1,\n    draft_followup_2: body2,\n    draft_followup_3: body3,\n    outreach_status: 'Draft ready'\n  }\n}];"
+        "jsCode": "const row = $('Loop Draft Rows').item.json;\nconst out = $input.first().json.output || $input.first().json || {};\n\nconst cleanText = s => String(s || '')\n  .replace(/[\\u2014\\u2013]/g, '-')\n  .replace(/\\*\\*/g, '')\n  .replace(/\\.\\.+/g, '.')\n  .replace(/[ \\t]+\\n/g, '\\n')\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\n\nlet subj = cleanText(out.draft_subject || '')\n  .replace(/^re:\\s*/i, '')\n  .replace(/[!]+/g, '')\n  .replace(/^[\"']|[\"']$/g, '')\n  .slice(0, 85);\nif (!subj) subj = 'Verified carbon revenue for ' + String(row.organization_name || 'your solar portfolio').slice(0, 45);\n\nconst stripSig = txt => cleanText(txt)\n  .replace(/\\n+\\s*(reply\\s+stop|if\\s+this\\s+is\\s+not\\s+relevant)[^\\n]*$/i, '')\n  .replace(/\\n+\\s*vectar\\s+energy[^\\n]*$/i, '')\n  .replace(/\\n+\\s*(best|regards|thanks|warm\\s+regards),?\\s*\\n+[^\\n]{1,40}$/i, '')\n  .replace(/\\n+\\s*(smart\\s+)?ayodele\\s*$/i, '')\n  .trim();\n\nconst body1 = stripSig(out.draft_body_text || '');\nconst body2 = stripSig(out.draft_followup_2 || '');\nconst body3 = stripSig(out.draft_followup_3 || '');\n\nreturn [{\n  json: {\n    lead_id: row.lead_id,\n    segment: row.segment,\n    draft_subject: subj,\n    draft_body_text: body1,\n    draft_followup_2: body2,\n    draft_followup_3: body3,\n    outreach_status: 'Draft ready'\n  }\n}];"
       }
     },
     {
@@ -211,7 +211,7 @@
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
-          "name": "Google Sheets account"
+          "name": "ayosmart129Sheets"
         }
       }
     },
@@ -260,7 +260,7 @@
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
-          "name": "Google Sheets account"
+          "name": "ayosmart129Sheets"
         }
       }
     },
@@ -314,7 +314,7 @@
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
-          "name": "Google Sheets account"
+          "name": "ayosmart129Sheets"
         }
       }
     },
@@ -434,7 +434,7 @@
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
-          "name": "Google Sheets account"
+          "name": "ayosmart129Sheets"
         }
       }
     },
@@ -520,7 +520,7 @@
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
-          "name": "Google Sheets account"
+          "name": "ayosmart129Sheets"
         }
       }
     },
@@ -576,13 +576,13 @@
         "messages": {
           "messageValues": [
             {
-              "message": "=You write crisp, human, plain-text B2B cold outreach sequences for ecoWise (by Vectar Energy Limited) in Nigeria.\n\nPRODUCT TRUTH (never invent claims):\n- ecoWise aggregates distributed solar portfolios (10 kWp to 15 MWp) in Nigeria into Gold Standard Programme of Activities GS23750 (audited by SustainCERT).\n- Virtual API integration pulls kWh directly from existing inverters/meters (Huawei FusionSolar, Victron VRM, SMA, Sungrow, Solis) with zero extra hardware.\n- Commercial model: zero upfront cost (revenue share on verified carbon credits).\n- NEVER pitch solar panels, batteries, EPC installation, or O&M services. ecoWise is strictly carbon finance / automated verification.\n\nSEGMENT ANGLES:\n- Segment A (Isolated off-grid mini-grids): Diesel displacement. A typical 250 kWp off-grid portfolio generates roughly $8,500/year in carbon revenue, offsetting around 35% of annual O&M.\n- Segment B (Interconnected mini-grids & C&I solar): Grid/diesel displacement. Verified carbon revenue can lift distributed solar IRR from roughly 2.1% to 4.2% with zero upfront registration cost.\n- Segment C (C&I solar EPCs / installers): Give commercial clients recurring post-install carbon revenue on their 10 kWp to 15 MWp installations via automated inverter telemetry, strengthening your proposal economics.\n\nVOICE & ANTI-SPAM RULES (NON-NEGOTIABLE):\n- PLAIN TEXT ONLY. No HTML, no markdown bolding (**), no bullet lists, no emojis, no em-dashes (—), no en-dashes (–). Use simple hyphens or commas.\n- NEVER use AI clichés: delve, landscape, game-changer, seamless, robust, holistic, elevate, unlock, leverage, synergy, \"I hope this email finds you well\", \"Re:\".\n- For Tier 1 accounts (major IPPs/developers), write peer-to-peer at executive level. Never imply they are a small installer doing one project for a client.\n- draft_subject: 2 to 5 lowercase internal-looking words (e.g. \"carbon revenue for daystar\", \"gs23750 estimate for betapawa\"). Never use \"Digital MRV\" or exclamation marks.\n- draft_body_text (Touch 1, 75 to 115 words):\n  1. Greeting: \"Hi <contact_first_name>,\" if a first name is given, else \"Hi <organization_name> team,\"\n  2. One natural, grammatically complete opening sentence referencing their real project or portfolio. NEVER start with \"Saw Named...\" or broken fragments.\n  3. Concrete ecoWise value + segment proof point (GS23750 / SustainCERT + exact number above + zero upfront cost).\n  4. Low-friction CTA offering a quick 1-page carbon revenue estimate for their active kWp.\n  5. Sign-off: \"<from_name>\\nVectar Energy Limited (ecoWise)\\nReply stop if this is not relevant.\"\n- draft_followup_2 (Day +4 follow-up, 45 to 65 words): Short bump explaining the virtual API connection (Huawei, Victron, SMA, Sungrow) needs no extra hardware, and re-offering the 1-page estimate.\n- draft_followup_3 (Day +9 breakup, 35 to 55 words): Polite closing note offering to leave a 1-page estimate on file or close the loop if carbon finance is not a priority this quarter.",
+              "message": "=You write sharp, human, executive B2B cold outreach sequences for ecoWise (by Vectar Energy Limited) in Nigeria.\n\nPRODUCT TRUTH (never invent claims):\n- ecoWise aggregates distributed solar portfolios (10 kWp to 15 MWp) in Nigeria into Gold Standard Programme of Activities GS23750 (audited by SustainCERT).\n- Virtual API integration pulls verified kWh directly from existing inverters/meters (Huawei FusionSolar, Victron VRM, SMA, Sungrow, Solis) with zero extra hardware.\n- Commercial model: zero upfront cost (revenue share on verified carbon credits).\n- NEVER pitch solar panels, batteries, EPC installation, or O&M services. ecoWise is strictly carbon finance and automated verification.\n\nSEGMENT ANGLES:\n- Segment A (Isolated off-grid mini-grids): Diesel displacement. A typical 250 kWp off-grid portfolio generates roughly $8,500/year in carbon revenue, offsetting around 35% of annual O&M.\n- Segment B (Interconnected mini-grids & C&I solar): Grid/diesel displacement. Verified carbon revenue can lift distributed solar IRR from roughly 2.1% to 4.2% with zero upfront registration cost.\n- Segment C (C&I solar EPCs / installers): Give commercial clients recurring post-install carbon revenue on their 10 kWp to 15 MWp installations via automated inverter telemetry, strengthening your proposal economics.\n\nVOICE, HOOK & ANTI-SPAM RULES (NON-NEGOTIABLE):\n- PLAIN TEXT ONLY (no HTML, no markdown **, no bullets, no emojis, no em-dashes, no en-dashes). Use simple hyphens or commas.\n- NEVER use AI cliches: delve, landscape, game-changer, seamless, robust, holistic, elevate, unlock, leverage, synergy, \"I hope this email finds you well\", \"Re:\".\n- For Tier 1 accounts (major IPPs/developers), write peer-to-peer at executive level.\n- draft_subject: MUST be a hooking, specific, personalized subject line (5 to 9 words, natural Sentence case) referencing their actual site, capacity, state, or program plus the carbon revenue upside. NEVER use boring generic templates like \"carbon revenue for <company>\". Good examples:\n  - \"Turning Olam Agri's 1.5 MW Kaduna solar into carbon income\"\n  - \"Monetizing Betapawa's 86 kWp Lekki hotel solar site\"\n  - \"Gold Standard revenue for Central Electricals' NEP-AfDB mini-grids\"\n  - \"Your Epe hybrid solar plant qualifies for verified carbon revenue\"\n  NEVER use ALL CAPS, exclamation marks, \"FREE\", \"URGENT\", or \"Digital MRV\".\n- draft_body_text (Touch 1, 80 to 115 words, STRICTLY 3 short paragraphs separated by blank lines \\n\\n):\n  Paragraph 1: Greeting (\"Hi <contact_first_name>,\" if named, else \"Hi <organization_name> team,\") + one sharp, natural opening sentence referencing their real project, location, or capacity.\n  Paragraph 2: The concrete ecoWise value & proof point (Gold Standard GS23750, SustainCERT, exact segment number above, automated inverter telemetry, zero upfront cost).\n  Paragraph 3: One crisp, low-friction CTA offering to send a custom 1-page carbon revenue estimate for their active kWp.\n  DO NOT include a signature, sign-off name, company name, or opt-out line in draft_body_text (the email sender appends the branded ecoWise signature automatically).\n- draft_followup_2 (Day +4 follow-up, 45 to 65 words, 2 short paragraphs separated by \\n\\n, NO signature/footer): Short bump highlighting virtual API integration (Huawei, Victron, SMA, Sungrow, Solis) with zero extra hardware, re-offering the 1-page estimate.\n- draft_followup_3 (Day +9 breakup, 35 to 55 words, 1-2 short paragraphs, NO signature/footer): Warm closing note offering to leave a 1-page estimate on file or close the loop if carbon finance is not a priority this quarter.",
               "type": "SystemMessagePromptTemplate"
             }
           ]
         },
         "promptType": "define",
-        "text": "={{ JSON.stringify({ organization_name: $json.organization_name, account_tier: $json.account_tier, lane: $json.lane, segment: $json.segment, location: $json.location, capacity_mentioned: $json.capacity_mentioned, program_reference: $json.program_reference, signal_summary: $json.signal_summary, company_about: $json.company_about, contact_first_name: $json.contact_first_name, contact_role: $json.contact_role, from_name: $json.from_name }) }}"
+        "text": "={{ JSON.stringify({ organization_name: $json.organization_name, account_tier: $json.account_tier, lane: $json.lane, segment: $json.segment, location: $json.location, capacity_mentioned: $json.capacity_mentioned, program_reference: $json.program_reference, signal_summary: $json.signal_summary, company_about: $json.company_about, contact_first_name: $json.contact_first_name, contact_role: $json.contact_role }) }}"
       },
       "retryOnFail": true,
       "maxTries": 3,

@@ -16,13 +16,19 @@ let subj = cleanText(out.draft_subject || '')
   .replace(/^re:\s*/i, '')
   .replace(/[!]+/g, '')
   .replace(/^["']|["']$/g, '')
-  .toLowerCase()
-  .slice(0, 70);
-if (!subj) subj = 'carbon revenue for ' + String(row.organization_name || 'your solar portfolio').toLowerCase().slice(0, 35);
+  .slice(0, 85);
+if (!subj) subj = 'Verified carbon revenue for ' + String(row.organization_name || 'your solar portfolio').slice(0, 45);
 
-const body1 = cleanText(out.draft_body_text || '');
-const body2 = cleanText(out.draft_followup_2 || '');
-const body3 = cleanText(out.draft_followup_3 || '');
+const stripSig = txt => cleanText(txt)
+  .replace(/\n+\s*(reply\s+stop|if\s+this\s+is\s+not\s+relevant)[^\n]*$/i, '')
+  .replace(/\n+\s*vectar\s+energy[^\n]*$/i, '')
+  .replace(/\n+\s*(best|regards|thanks|warm\s+regards),?\s*\n+[^\n]{1,40}$/i, '')
+  .replace(/\n+\s*(smart\s+)?ayodele\s*$/i, '')
+  .trim();
+
+const body1 = stripSig(out.draft_body_text || '');
+const body2 = stripSig(out.draft_followup_2 || '');
+const body3 = stripSig(out.draft_followup_3 || '');
 
 return [{
   json: {

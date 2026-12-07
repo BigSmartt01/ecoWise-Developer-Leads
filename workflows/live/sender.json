@@ -1,7 +1,7 @@
 {
   "id": "QYQXdFKp4X1vGOyL",
   "name": "ecoWise Outreach Sender",
-  "active": false,
+  "active": true,
   "description": "Sends approved plain-text 3-touch ecoWise outreach after QEV verification, role-inbox and suppression gates, with named-node references and daily send cap.",
   "parentFolderId": "BC3nXkEZIRMIxzcx",
   "settings": {
@@ -33,7 +33,7 @@
       "typeVersion": 1,
       "position": [
         0,
-        384
+        752
       ]
     },
     {
@@ -56,7 +56,7 @@
       "typeVersion": 4.7,
       "position": [
         288,
-        672
+        800
       ],
       "executeOnce": true,
       "retryOnFail": true,
@@ -90,7 +90,7 @@
       "typeVersion": 4.7,
       "position": [
         512,
-        672
+        800
       ],
       "executeOnce": true,
       "retryOnFail": true,
@@ -113,8 +113,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        736,
-        672
+        1184,
+        800
       ]
     },
     {
@@ -136,8 +136,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        976,
-        0
+        1584,
+        -32
       ]
     },
     {
@@ -171,7 +171,7 @@
       "typeVersion": 2.2,
       "position": [
         1200,
-        192
+        160
       ]
     },
     {
@@ -188,14 +188,14 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1424,
-        96
+        1488,
+        288
       ],
-      "notes": "Why HTTP: QuickEmailVerification REST. Create httpTemplatedCustomAuth named QuickEmailVerification API with query apikey={{api_key}}. Or set Contabo env QUICK_EMAIL_VERIFICATION_API_KEY. Do not put the raw key in git.",
-      "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput",
+      "notes": "Why HTTP: QuickEmailVerification REST. Create httpTemplatedCustomAuth named QuickEmailVerification API with query apikey={{api_key}}. Or set Contabo env QUICK_EMAIL_VERIFICATION_API_KEY. Do not put the raw key in git.",
       "credentials": {
         "httpQueryAuth": {
           "id": "REDACTED",
@@ -212,8 +212,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1648,
-        96
+        1712,
+        288
       ]
     },
     {
@@ -264,16 +264,15 @@
         },
         "options": {
           "cellFormat": "USER_ENTERED"
-        },
-        "resource": "sheet"
+        }
       },
       "id": "a4ed9145-ff62-468a-80b3-1cc6a32a7096",
       "name": "Write Email Status",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        1872,
-        96
+        1936,
+        288
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -294,52 +293,51 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        752,
-        528
+        976,
+        368
       ]
     },
     {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "runId"
+            }
+          ]
+        }
+      },
       "id": "823d1b70-f1bd-4dca-bc0a-1dac4a9c00d5",
       "name": "On Orchestrator Call",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
       "position": [
         0,
-        300
-      ],
-      "parameters": {
-        "workflowInputs": {
-          "values": [
-            {
-              "name": "runId",
-              "type": "string"
-            }
-          ]
-        }
-      }
+        560
+      ]
     },
     {
-      "id": "3822adc7-2be6-438b-ab0d-4be2189bed4f",
-      "name": "Read Suppression",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        660,
-        160
-      ],
       "parameters": {
         "documentId": {
           "__rl": true,
           "mode": "id",
           "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
         },
-        "options": {},
         "sheetName": {
           "__rl": true,
           "mode": "name",
           "value": "suppression"
-        }
+        },
+        "options": {}
       },
+      "id": "3822adc7-2be6-438b-ab0d-4be2189bed4f",
+      "name": "Read Suppression",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        800
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
@@ -353,37 +351,28 @@
       }
     },
     {
-      "id": "7aa6a430-de62-49d9-ad33-9aee8584d819",
-      "name": "Get Data Table Suppression",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        160
-      ],
       "parameters": {
+        "operation": "get",
         "dataTableId": {
           "__rl": true,
           "cachedResultName": "ecowise_leads_suppression",
           "mode": "list",
           "value": "ILqilSB8EKfA8UU7"
         },
-        "operation": "get",
-        "resource": "row",
         "returnAll": true
       },
+      "id": "7aa6a430-de62-49d9-ad33-9aee8584d819",
+      "name": "Get Data Table Suppression",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        800
+      ],
       "alwaysOutputData": true,
       "executeOnce": true
     },
     {
-      "id": "18c47e20-c390-4ca3-8a50-ccb882c6dd3a",
-      "name": "Has Ready To Send?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1320,
-        160
-      ],
       "parameters": {
         "conditions": {
           "combinator": "and",
@@ -407,18 +396,29 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "18c47e20-c390-4ca3-8a50-ccb882c6dd3a",
+      "name": "Has Ready To Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        656
+      ]
     },
     {
-      "id": "dd8bba83-5439-4335-b2f1-20e4b8ac1fe6",
-      "name": "Log Sender Empty",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        1540,
-        360
-      ],
       "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "schema": [
@@ -475,19 +475,16 @@
             "workflow": "ecoWise Outreach Sender"
           }
         },
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
-        },
-        "operation": "append",
-        "options": {},
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sources_log"
-        }
+        "options": {}
       },
+      "id": "dd8bba83-5439-4335-b2f1-20e4b8ac1fe6",
+      "name": "Log Sender Empty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        832
+      ],
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
@@ -496,15 +493,18 @@
       }
     },
     {
-      "id": "4759bc25-9000-4ade-b679-c8c79e90e640",
-      "name": "Log Sender Complete",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        1760,
-        20
-      ],
       "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "schema": [
@@ -561,19 +561,16 @@
             "workflow": "ecoWise Outreach Sender"
           }
         },
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
-        },
-        "operation": "append",
-        "options": {},
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sources_log"
-        }
+        "options": {}
       },
+      "id": "4759bc25-9000-4ade-b679-c8c79e90e640",
+      "name": "Log Sender Complete",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        -32
+      ],
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "REDACTED",
@@ -582,14 +579,6 @@
       }
     },
     {
-      "id": "9942a1c1-34fe-4e06-a50f-1fbf6a6fcdb0",
-      "name": "Is Invalid Email?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2640,
-        80
-      ],
       "parameters": {
         "conditions": {
           "combinator": "and",
@@ -612,18 +601,34 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "9942a1c1-34fe-4e06-a50f-1fbf6a6fcdb0",
+      "name": "Is Invalid Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1952,
+        160
+      ]
     },
     {
-      "id": "78815240-40e4-49a3-89ca-c7336c3c6144",
-      "name": "Suppress Invalid Email",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        2860,
-        20
-      ],
       "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "cachedResultName": "ecowise_leads_suppression",
+          "mode": "list",
+          "value": "ILqilSB8EKfA8UU7"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "entryKey",
+              "keyValue": "={{ $('Loop Approved').item.json.public_email }}"
+            }
+          ]
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "schema": [
@@ -659,48 +664,31 @@
             "sourceLeadId": "={{ $('Loop Approved').item.json.lead_id }}"
           }
         },
-        "dataTableId": {
-          "__rl": true,
-          "cachedResultName": "ecowise_leads_suppression",
-          "mode": "list",
-          "value": "ILqilSB8EKfA8UU7"
-        },
-        "filters": {
-          "conditions": [
-            {
-              "condition": "eq",
-              "keyName": "entryKey",
-              "keyValue": "={{ $('Loop Approved').item.json.public_email }}"
-            }
-          ]
-        },
-        "matchType": "allConditions",
-        "operation": "upsert",
-        "resource": "row"
-      }
+        "options": {}
+      },
+      "id": "78815240-40e4-49a3-89ca-c7336c3c6144",
+      "name": "Suppress Invalid Email",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2176,
+        160
+      ]
     },
     {
+      "parameters": {
+        "jsCode": "// Why Code: merges QEV verdict, parses semicolon CC list, strips any legacy sign-offs, and renders the branded ecoWise (#FF6600) executive HTML email.\nconst base = $('Loop Approved').item.json;\nconst cfg = {};\nfor (const r of $('Read Config').all().map(x => x.json)) { if (r && r.key) cfg[String(r.key).trim()] = String(r.value ?? '').trim(); }\n\nlet status = String(base.email_status || '').trim().toLowerCase();\ntry {\n  const qev = $('Map QEV Result').item.json;\n  if (qev && qev.lead_id === base.lead_id && qev.email_status) status = String(qev.email_status).trim().toLowerCase();\n} catch (e) {}\nconst verifyOn = Boolean(base._verify_on);\nconst allowCatchAll = Boolean(base._allow_catch_all);\nconst safe = !verifyOn || status === 'valid' || (allowCatchAll && status === 'catch_all_risky');\n\nconst to = String(base.public_email || '').toLowerCase();\nconst ccList = Array.from(new Set(\n  String(cfg.sender_cc_emails || '')\n    .split(/[;,]/)\n    .map(s => s.trim().toLowerCase())\n    .filter(s => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(s) && s !== to)\n)).join(',');\n\nconst fromName = cfg.draft_from_name || 'Smart Ayodele';\nconst replyTo = cfg.draft_reply_to || '';\nconst logoUrl = /^https:\\/\\//i.test(cfg.email_logo_url || '') ? cfg.email_logo_url : '';\nconst touchNum = Number(base.next_touch_count || 1);\n\nconst esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\n// Clean any legacy sign-off / footer lines so there is NEVER a double sign-off\nlet rawBody = String(base.active_body || '').replace(/\\r/g, '').trim();\nfor (let pass = 0; pass < 4; pass++) {\n  rawBody = rawBody\n    .replace(/\\n+\\s*(reply\\s+stop|reply\\s+\"?no\\s+thanks\"?|if\\s+this\\s+is\\s+not\\s+relevant)[^\\n]*$/i, '')\n    .replace(/\\n+\\s*vectar\\s+energy[^\\n]*$/i, '')\n    .replace(/\\n+\\s*ecowise\\s+by\\s+vectar[^\\n]*$/i, '')\n    .replace(/\\n+\\s*(best|regards|warm\\s+regards|kind\\s+regards|thanks),?\\s*$/i, '')\n    .replace(/\\n+\\s*(smart\\s+)?ayodele\\s*$/i, '')\n    .trim();\n}\nconst fnRe = new RegExp('\\\\n+\\\\s*' + fromName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\s*$', 'i');\nrawBody = rawBody.replace(fnRe, '').trim();\n\n// Split into structured paragraphs; if legacy single-blob paragraph, split cleanly into Hook / Proof / CTA\nlet paras = rawBody.split(/\\n{2,}/).map(p => p.trim()).filter(Boolean);\nif (paras.length === 1) {\n  const sents = paras[0].match(/[^.!?]+[.!?]+(?:\\s|$)/g) || [paras[0]];\n  if (sents.length >= 4) {\n    paras = [\n      sents.slice(0, 2).join('').trim(),\n      sents.slice(2, -1).join('').trim(),\n      sents.slice(-1).join('').trim()\n    ].filter(Boolean);\n  } else if (sents.length === 3) {\n    paras = sents.map(s => s.trim());\n  }\n}\n\n// Render body paragraphs with an ecoWise solar-orange (#FF6600) proof highlight on paragraph 2 for Touch 1\nconst bodyHtmlParts = [];\nfor (let idx = 0; idx < paras.length; idx++) {\n  const pHtml = esc(paras[idx]).replace(/\\n/g, '<br>');\n  if (touchNum === 1 && paras.length >= 3 && idx === 1) {\n    bodyHtmlParts.push(\n      '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 18px 0;\">' +\n      '<tr><td style=\"background-color:#FFF7F0;border-left:3px solid #FF6600;border-radius:0 6px 6px 0;padding:14px 16px;font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,Helvetica,Arial,sans-serif;font-size:14.5px;line-height:1.65;color:#1F2937;\">' +\n      pHtml +\n      '</td></tr></table>'\n    );\n  } else {\n    bodyHtmlParts.push(\n      '<p style=\"margin:0 0 16px 0;font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#1F2937;\">' +\n      pHtml +\n      '</p>'\n    );\n  }\n}\n\n// Clean zero-redirect mailto CTA button on Touch 1 & Touch 2\nlet ctaHtml = '';\nif (touchNum <= 2 && replyTo) {\n  const mailtoSubj = encodeURIComponent('Re: ' + String(base.active_subject || 'ecoWise carbon revenue estimate'));\n  const mailtoBody = encodeURIComponent('Hi ' + fromName.split(' ')[0] + ',\\n\\nPlease send over the 1-page carbon revenue estimate for ' + (base.organization_name || 'our solar portfolio') + '.\\n');\n  const mailtoHref = 'mailto:' + encodeURIComponent(replyTo) + '?subject=' + mailtoSubj + '&body=' + mailtoBody;\n  ctaHtml =\n    '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:6px 0 22px 0;\">' +\n    '<tr><td align=\"left\" bgcolor=\"#FF6600\" style=\"border-radius:6px;\">' +\n    '<a href=\"' + mailtoHref + '\" style=\"display:inline-block;padding:11px 20px;font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:6px;\">Request Your 1-Page Revenue Estimate</a>' +\n    '</td></tr></table>';\n}\n\nconst headerLogo = logoUrl\n  ? '<img src=\"' + esc(logoUrl) + '\" alt=\"ecoWise by Vectar\" width=\"136\" style=\"display:block;border:0;height:auto;width:136px;max-width:136px;font-family:Arial,sans-serif;font-size:18px;font-weight:700;color:#FF6600;\">'\n  : '<span style=\"font-family:Arial,sans-serif;font-size:18px;font-weight:700;color:#FF6600;\">ecoWise</span>';\n\nconst footerLogo = logoUrl\n  ? '<div style=\"margin-top:10px;\"><img src=\"' + esc(logoUrl) + '\" alt=\"ecoWise by Vectar\" width=\"124\" style=\"display:block;border:0;height:auto;width:124px;max-width:124px;font-family:Arial,sans-serif;font-size:15px;font-weight:700;color:#FF6600;\"></div>'\n  : '<div style=\"margin-top:4px;font-size:13px;font-weight:600;color:#FF6600;\">ecoWise by Vectar</div>';\n\nconst html =\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background-color:#F9F7F4;padding:20px 12px;\">' +\n  '<tr><td align=\"center\">' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width:600px;background-color:#FFFFFF;border:1px solid #ECEAE4;border-radius:10px;overflow:hidden;\">' +\n  '<tr><td height=\"4\" style=\"background-color:#FF6600;font-size:0;line-height:0;\">&nbsp;</td></tr>' +\n  '<tr><td style=\"padding:20px 28px 16px 28px;border-bottom:1px solid #F3F0EB;\">' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n  '<td align=\"left\" valign=\"middle\">' + headerLogo + '</td>' +\n  '<td align=\"right\" valign=\"middle\"><span style=\"display:inline-block;background-color:#FFF3EB;color:#C2410C;font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:0.3px;padding:4px 10px;border-radius:999px;border:1px solid #FFD8BF;\">Gold Standard &middot; GS23750</span></td>' +\n  '</tr></table>' +\n  '</td></tr>' +\n  '<tr><td style=\"padding:24px 28px 10px 28px;\">' +\n  bodyHtmlParts.join('') +\n  ctaHtml +\n  '</td></tr>' +\n  '<tr><td style=\"padding:0 28px 22px 28px;\">' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-top:1px solid #F3F0EB;padding-top:16px;\">' +\n  '<tr><td style=\"padding-top:16px;font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',Roboto,Helvetica,Arial,sans-serif;\">' +\n  '<div style=\"font-size:14.5px;font-weight:600;color:#111827;line-height:1.4;\">' + esc(fromName) + '</div>' +\n  '<div style=\"font-size:12.5px;color:#6B7280;line-height:1.4;margin-top:2px;\">Climate Finance &amp; Developer Partnerships</div>' +\n  footerLogo +\n  '<div style=\"margin-top:14px;font-size:11.5px;color:#9CA3AF;line-height:1.5;\">Gold Standard PoA GS23750 &middot; Audited by SustainCERT &middot; If carbon finance isn&#39;t a priority right now, just reply &ldquo;no thanks&rdquo; and I won&#39;t follow up.</div>' +\n  '</td></tr></table>' +\n  '</td></tr>' +\n  '</table>' +\n  '</td></tr></table>';\n\nreturn [{\n  json: {\n    ...base,\n    email_status: status || base.email_status,\n    _safe_to_send: safe,\n    cc_list: ccList,\n    from_name: fromName,\n    reply_to: replyTo,\n    active_body_html: html\n  }\n}];"
+      },
       "id": "ed68e791-372b-40de-9972-2be0b6b58e4f",
       "name": "Normalize Send Context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
-        200
-      ],
-      "parameters": {
-        "jsCode": "// Why Code: merges QEV verdict, builds CC list from config (semicolon separated), and renders the branded HTML email from the plain-text draft.\nconst base = $('Loop Approved').item.json;\nconst cfg = {};\nfor (const r of $('Read Config').all().map(x => x.json)) { if (r && r.key) cfg[String(r.key).trim()] = String(r.value ?? '').trim(); }\n\nlet status = String(base.email_status || '').trim().toLowerCase();\ntry {\n  const qev = $('Map QEV Result').item.json;\n  if (qev && qev.lead_id === base.lead_id && qev.email_status) status = String(qev.email_status).trim().toLowerCase();\n} catch (e) {}\nconst verifyOn = Boolean(base._verify_on);\nconst allowCatchAll = Boolean(base._allow_catch_all);\nconst safe = !verifyOn || status === 'valid' || (allowCatchAll && status === 'catch_all_risky');\n\nconst to = String(base.public_email || '').toLowerCase();\nconst ccList = Array.from(new Set(String(cfg.sender_cc_emails || '').split(/[;,]/).map(s => s.trim().toLowerCase()).filter(s => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(s) && s !== to))).join(',');\n\nconst fromName = cfg.draft_from_name || 'Ayodele';\nconst replyTo = cfg.draft_reply_to || '';\nconst logoUrl = /^https:\\/\\//i.test(cfg.email_logo_url || '') ? cfg.email_logo_url : '';\n\nconst esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet body = String(base.active_body || '').replace(/\\r/g, '').trim();\nbody = body.replace(/\\n+\\s*(reply stop[^\\n]*)\\s*$/i, '').replace(/\\n+\\s*vectar energy limited \\(ecowise\\)\\s*$/i, '');\nconst fn = fromName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nbody = body.replace(new RegExp('\\\\n+\\\\s*' + fn + '\\\\s*$', 'i'), '').trim();\n\nconst font = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1a1a1a;';\nconst paras = body.split(/\\n{2,}/).map(p => '<p style=\"margin:0 0 14px 0;\">' + esc(p).replace(/\\n/g, '<br>') + '</p>').join('');\nconst logoHtml = logoUrl ? '<p style=\"margin:10px 0 6px 0;\"><img src=\"' + esc(logoUrl) + '\" alt=\"ecoWise by Vectar Energy\" width=\"170\" style=\"display:block;border:0;height:auto;width:170px;\"></p>' : '';\nconst sig = '<p style=\"margin:0;\">' + esc(fromName) + '<br>Vectar Energy Limited (ecoWise)</p>' + logoHtml + '<p style=\"margin:8px 0 0 0;font-size:12px;color:#777777;\">Reply stop if this is not relevant.</p>';\nconst html = '<div style=\"' + font + '\">' + paras + sig + '</div>';\n\nreturn [{ json: { ...base, email_status: status || base.email_status, _safe_to_send: safe, cc_list: ccList, from_name: fromName, reply_to: replyTo, active_body_html: html } }];"
-      }
+        2176,
+        352
+      ]
     },
     {
-      "id": "d1f51f9e-2161-4b7d-b1fc-3b9e4cac42cf",
-      "name": "Email Safe To Send?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        3080,
-        200
-      ],
       "parameters": {
         "conditions": {
           "combinator": "and",
@@ -724,31 +712,39 @@
           }
         },
         "options": {}
-      }
+      },
+      "id": "d1f51f9e-2161-4b7d-b1fc-3b9e4cac42cf",
+      "name": "Email Safe To Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        352
+      ]
     },
     {
+      "parameters": {
+        "sendTo": "={{ $('Normalize Send Context').item.json.public_email }}",
+        "subject": "={{ $('Normalize Send Context').item.json.active_subject }}",
+        "message": "={{ $('Normalize Send Context').item.json.active_body_html }}",
+        "options": {
+          "appendAttribution": false,
+          "ccList": "={{ $('Normalize Send Context').item.json.cc_list }}",
+          "senderName": "={{ $('Normalize Send Context').item.json.from_name }}",
+          "replyTo": "={{ $('Normalize Send Context').item.json.reply_to }}"
+        },
+        "emailType": "html",
+        "operation": "send",
+        "resource": "message"
+      },
       "id": "1b24b413-e461-4716-992d-e2c4d8f027dc",
       "name": "Send Branded Email",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        3300,
-        140
+        2688,
+        576
       ],
-      "parameters": {
-        "emailType": "html",
-        "message": "={{ $('Normalize Send Context').item.json.active_body_html }}",
-        "operation": "send",
-        "options": {
-          "appendAttribution": false,
-          "ccList": "={{ $('Normalize Send Context').item.json.cc_list }}",
-          "replyTo": "={{ $('Normalize Send Context').item.json.reply_to }}",
-          "senderName": "={{ $('Normalize Send Context').item.json.from_name + ' | ecoWise by Vectar Energy' }}"
-        },
-        "resource": "message",
-        "sendTo": "={{ $('Normalize Send Context').item.json.public_email }}",
-        "subject": "={{ $('Normalize Send Context').item.json.active_subject }}"
-      },
       "retryOnFail": false,
       "credentials": {
         "gmailOAuth2": {
@@ -758,15 +754,18 @@
       }
     },
     {
-      "id": "e9c67c00-91b7-4a39-8317-518b61e89883",
-      "name": "Mark Touch Sent",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        3520,
-        140
-      ],
       "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        },
         "columns": {
           "mappingMode": "defineBelow",
           "matchingColumns": [
@@ -819,22 +818,18 @@
             "touch_count": "={{ String($('Normalize Send Context').item.json.next_touch_count) }}"
           }
         },
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
-        },
-        "operation": "appendOrUpdate",
         "options": {
           "cellFormat": "USER_ENTERED"
-        },
-        "resource": "sheet",
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "leads"
         }
       },
+      "id": "e9c67c00-91b7-4a39-8317-518b61e89883",
+      "name": "Mark Touch Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2912,
+        576
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000,
