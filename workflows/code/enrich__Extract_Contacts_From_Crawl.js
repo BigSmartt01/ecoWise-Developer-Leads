@@ -1,133 +1,129 @@
-// Why Code: parse Crawl4AI results into public contact fields; never overwrite non-empty sheet values.
-const lead = $('Loop Enrich Rows').item.json;
-const results = $input.all();
-const CHALLENGE_RE = /(just a moment\.\.\.|performing security verification|enable javascript and cookies to continue|cf-browser-verification|attention required!? \| cloudflare|ddos-guard|bot protection|access denied|403 forbidden|request blocked)/i;
-const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-const BAD_EMAIL = /(example\.com|domain\.com|email\.com|sentry\.io|wixpress\.com|cloudflare|schema\.org|github\.com|googleapis|w3\.org|\.png$|\.jpg$|\.jpeg$|\.gif$|\.webp$)/i;
-const PHONE_RE = /(?:\+?234|0)[\s-.]?(?:\d[\s-.]?){8,12}\d/g;
-const LI_RE = /https?:\/\/(?:[a-z]+\.)?linkedin\.com\/(?:company|in)\/[a-zA-Z0-9\-_%]+/gi;
-const IG_RE = /(?:https?:\/\/(?:www\.)?instagram\.com\/|@)([A-Za-z0-9._]{2,30})/gi;
-const X_RE = /(?:https?:\/\/(?:www\.)?(?:twitter|x)\.com\/|@)([A-Za-z0-9_]{2,30})/gi;
-const SOCIAL_HOST = /(^|\.)(linkedin\.com|facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|google\.[a-z.]+|gstatic\.com|wixpress\.com|sentry\.io|schema\.org|w3\.org)$/i;
-const ROLE_EMAIL = /^(info|contact|hello|sales|enquiries|enquiry|admin|support|office|projects|business|connect)@/i;
+// Workflow: ecoWise Crawl4AI Enrich (3KYjBPAVPY5pvQ3f)
+// Node: Extract Contacts From Crawl
 
-let pages = [];
-for (const it of results) {
-  const j = it.json || {};
-  if (Array.isArray(j.results)) pages = pages.concat(j.results);
-  else if (j.markdown || j.html || j.cleaned_html || j.fit_html) pages.push(j);
+const row = $('Loop Enrich Rows').item.json;
+const resp = $input.first().json || {};
+const results = Array.isArray(resp.results) ? resp.results : (resp.result ? [resp.result] : []);
+const supRows = $('Read Suppression').all().map(r => r.json).filter(r => r && r.entry_key);
+const supEmails = new Set();
+const supDomains = new Set();
+for (const s of supRows) {
+  const k = String(s.entry_key || '').trim().toLowerCase();
+  if (String(s.entry_type || '').toLowerCase() === 'email') supEmails.add(k);
+  else if (k) supDomains.add(k.replace(/^www\./, ''));
+}
+const isSupDom = d => { for (const x of supDomains) { if (d === x || d.endsWith('.' + x)) return true; } return false; };
+
+let combinedText = '';
+let allLinks = [];
+for (const res of results) {
+  if (!res || res.success === false) continue;
+  const md = typeof res.markdown === 'string' ? res.markdown : (res.markdown?.raw_markdown || res.markdown?.fit_markdown || '');
+  const html = typeof res.html === 'string' ? res.html : (typeof res.cleaned_html === 'string' ? res.cleaned_html : '');
+  combinedText += '\n--- PAGE: ' + (res.url || '') + ' ---\n' + md.slice(0, 6000) + '\n';
+  const extLinks = res.links?.external || [];
+  const intLinks = res.links?.internal || [];
+  for (const l of [...extLinks, ...intLinks]) {
+    if (l?.href) allLinks.push(String(l.href));
+  }
+  const hrefMatches = (html + '\n' + md).match(/https?:\/\/[^\s"'<>)\]]+/gi) || [];
+  allLinks.push(...hrefMatches);
 }
 
-let textBlob = '';
-const pageNotes = [];
-for (const p of pages) {
-  let md = '';
-  const mdObj = p.markdown;
-  if (mdObj && typeof mdObj === 'object') md = mdObj.fit_markdown || mdObj.raw_markdown || mdObj.markdown_with_citations || '';
-  else if (typeof mdObj === 'string') md = mdObj;
-  if (!md) md = typeof p.extracted_content === 'string' ? p.extracted_content : (p.text || p.cleaned_html || '');
-  md = String(md || '').trim();
-  if (!md) continue;
-  if (CHALLENGE_RE.test(md.slice(0, 800))) { pageNotes.push('challenged'); continue; }
-  textBlob += '\n' + md.slice(0, 12000);
-}
+const blob = combinedText + '\n' + allLinks.join('\n');
+const host = String(row.website_host || '').toLowerCase();
+const junkEmailDom = /(sentry\.io|wixpress\.com|example\.com|yourdomain\.com|wordpress\.org|w3\.org|schema\.org|googleapis\.com|gravatar\.com|cloudflare\.com|png|jpg|jpeg|webp|svg)$/i;
+const roleRe = /^(info|sales|contact|hello|support|admin|office|enquiries|inquiries|projects|team|hr|careers|media|press|customercare|help|complaints|service|billing|feedback|webmaster|noreply|no-reply|legal|compliance|privacy|investor)@/;
 
-function hostOf(raw) {
-  // n8n's Code sandbox has no global URL class.
-  let s = String(raw || '').trim().replace(/^https?:\/\//i, '');
-  const host = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\./, '').replace(/:\d+$/, '');
-  return host.indexOf('.') < 0 ? '' : host;
-}
-function emailHost(e) { return String(e || '').split('@')[1] || ''; }
-
-const foundEmails = [];
-for (const m of (textBlob.match(EMAIL_RE) || [])) {
-  const e = m.toLowerCase().replace(/[.,;:]+$/, '');
-  if (BAD_EMAIL.test(e)) continue;
-  if (SOCIAL_HOST.test(emailHost(e))) continue;
-  if (foundEmails.indexOf(e) === -1) foundEmails.push(e);
-}
-
-// Prefer an address on the lead's own domain, then role mailboxes (info@/sales@...), then anything found.
-const siteHost = hostOf(lead.enrich_site || lead.public_website);
-const sameDomain = foundEmails.filter(e => {
-  const h = emailHost(e);
-  return siteHost && (h === siteHost || h.endsWith('.' + siteHost));
+const rawEmails = Array.from(new Set((blob.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).map(e => e.toLowerCase())));
+const goodEmails = rawEmails.filter(e => {
+  const dom = e.split('@')[1] || '';
+  if (!dom || junkEmailDom.test(dom) || junkEmailDom.test(e)) return false;
+  if (supEmails.has(e) || isSupDom(dom)) return false;
+  if (/\.(gov|edu)\.ng$/i.test(dom)) return false;
+  return true;
 });
-const pool = (sameDomain.length ? sameDomain : foundEmails).slice();
-pool.sort((a, b) => ((ROLE_EMAIL.test(b) ? 1 : 0) - (ROLE_EMAIL.test(a) ? 1 : 0)));
 
-const foundPhones = [];
-for (const m of (textBlob.match(PHONE_RE) || [])) {
-  let p = m.replace(/[^\d+]/g, '');
-  if (p.startsWith('234') && !p.startsWith('+')) p = '+' + p;
-  if (p.length < 10) continue;
-  if (foundPhones.indexOf(p) === -1) foundPhones.push(p);
+function emailRank(e) {
+  const dom = e.split('@')[1] || '';
+  const sameHost = host && (dom === host || dom.endsWith('.' + host) || host.endsWith('.' + dom));
+  const isRole = roleRe.test(e);
+  return (sameHost ? 10 : 0) + (isRole ? 0 : 5);
 }
-const foundLi = [];
-for (const m of (textBlob.match(LI_RE) || [])) {
-  const u = m.split('?')[0].replace(/\/$/, '');
-  if (foundLi.indexOf(u) === -1) foundLi.push(u);
-}
-const foundIg = [];
-for (const m of textBlob.matchAll(IG_RE)) {
-  const handle = String(m[1] || '').replace(/^@/, '');
-  if (!handle || /instagram|http|explore|p\//.test(handle.toLowerCase())) continue;
-  if (foundIg.indexOf(handle) === -1) foundIg.push(handle);
-}
-const foundX = [];
-for (const m of textBlob.matchAll(X_RE)) {
-  const handle = String(m[1] || '').replace(/^@/, '');
-  if (!handle || /^(intent|share|home|explore|i|search|hashtag)$/i.test(handle)) continue;
-  if (foundX.indexOf(handle) === -1) foundX.push(handle);
+goodEmails.sort((a, b) => emailRank(b) - emailRank(a));
+
+let bestEmail = row.public_email || '';
+let emailType = row.email_type || '';
+let emailStatus = row.email_status || '';
+if (goodEmails.length) {
+  const cand = goodEmails[0];
+  if (!bestEmail || emailRank(cand) > emailRank(bestEmail)) {
+    bestEmail = cand;
+    emailType = roleRe.test(cand) ? 'role' : 'direct';
+    emailStatus = 'unchecked';
+  }
 }
 
-function keep(existing, discovered) {
-  const cur = String(existing || '').trim();
-  if (cur) return cur;
-  return discovered || '';
+const phoneMatches = combinedText.match(/(?:\+?234[\s.-]?[789]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|0[789]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|\+?234[\s.-]?[12][\s.-]?\d{3}[\s.-]?\d{4})/g) || [];
+let bestPhone = row.public_phone || '';
+if (!bestPhone && phoneMatches.length) {
+  for (const pm of phoneMatches) {
+    const d = pm.replace(/[^\d+]/g, '');
+    let clean = '';
+    if (/^\+234[789]\d{9}$/.test(d)) clean = d;
+    else if (/^234[789]\d{9}$/.test(d)) clean = '+' + d;
+    else if (/^0[789]\d{9}$/.test(d)) clean = '+234' + d.slice(1);
+    else if (/^\+234[12]\d{7,8}$/.test(d)) clean = d;
+    if (clean) { bestPhone = "'" + clean; break; }
+  }
 }
 
-const email = keep(lead.public_email, pool[0] || '');
-let phone = keep(lead.public_phone, foundPhones[0] || '');
-if (phone && phone.startsWith('+') && !String(lead.public_phone || '').trim()) phone = "'" + phone;
-const website = keep(lead.public_website, lead.enrich_site || '');
-const linkedin = keep(lead.linkedin_url, foundLi[0] || '');
-const ig = keep(lead.instagram_username, foundIg[0] || '');
-const xUser = keep(lead.x_username, foundX[0] || '');
+const themeJunkRe = /(qode|qodeinteractive|elementor|wordpress|wix|squarespace|shopify|webflow|colorlib|envato|themeforest|wpbeginner|yoast|hubspot|mailchimp|google|facebook\.com\/sharer|twitter\.com\/intent|linkedin\.com\/share)/i;
+const cleanLinks = Array.from(new Set(allLinks)).filter(u => !themeJunkRe.test(u));
 
-const filled = [];
-if (!String(lead.public_email || '').trim() && email) filled.push('email');
-if (!String(lead.public_phone || '').trim() && phone) filled.push('phone');
-if (!String(lead.public_website || '').trim() && website) filled.push('website');
-if (!String(lead.linkedin_url || '').trim() && linkedin) filled.push('linkedin');
-if (!String(lead.instagram_username || '').trim() && ig) filled.push('instagram');
-if (!String(lead.x_username || '').trim() && xUser) filled.push('x');
+let li = row.linkedin_url || '';
+if (!li) {
+  const m = cleanLinks.find(u => /https?:\/\/([a-z]+\.)?linkedin\.com\/company\/[a-zA-Z0-9_-]+/i.test(u));
+  if (m) li = m.split('?')[0].replace(/\/+$/, '');
+}
+let ig = row.instagram_username || '';
+if (!ig) {
+  const m = cleanLinks.find(u => /https?:\/\/(www\.)?instagram\.com\/([a-zA-Z0-9_.]+)/i.test(u));
+  if (m) {
+    const handle = m.match(/instagram\.com\/([a-zA-Z0-9_.]+)/i)?.[1] || '';
+    if (handle && !['p','reel','explore','accounts','stories'].includes(handle.toLowerCase())) ig = '@' + handle.replace(/^@/, '');
+  }
+}
+let xh = row.x_username || '';
+if (!xh) {
+  const m = cleanLinks.find(u => /https?:\/\/(www\.)?(twitter|x)\.com\/([a-zA-Z0-9_]+)/i.test(u));
+  if (m) {
+    const handle = m.match(/(?:twitter|x)\.com\/([a-zA-Z0-9_]+)/i)?.[1] || '';
+    if (handle && !['share','intent','home','search','hashtag','i'].includes(handle.toLowerCase())) xh = '@' + handle.replace(/^@/, '');
+  }
+}
 
-const noteBits = [
-  String(lead.notes || '').trim(),
-  filled.length ? ('crawl4ai_filled=' + filled.join(',')) : 'crawl4ai_no_new_fields',
-  pageNotes.length ? ('crawl_flags=' + pageNotes.join(',')) : ''
-].filter(Boolean);
+const dmText = combinedText.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 10000);
+const needsDmLlm = Boolean(dmText.length >= 250 && (!row.contact_first_name || !row.company_about));
 
 return [{
   json: {
-    ...lead,
-    public_email: email,
-    public_phone: phone,
-    public_website: website,
-    linkedin_url: linkedin,
+    lead_id: row.lead_id,
+    organization_name: row.organization_name,
+    public_website: row.public_website,
+    contact_first_name: row.contact_first_name,
+    contact_last_name: row.contact_last_name,
+    contact_role: row.contact_role,
+    contact_linkedin_url: row.contact_linkedin_url,
+    public_email: bestEmail,
+    email_type: emailType,
+    email_status: emailStatus,
+    public_phone: bestPhone,
+    linkedin_url: li,
     instagram_username: ig,
-    x_username: xUser,
-    email_status: email && !String(lead.public_email || '').trim() ? 'unverified' : (lead.email_status || ''),
-    notes: noteBits.join(' | '),
-    enrich_urls: undefined,
-    enrich_site: undefined,
-    _needs_email: undefined,
-    _needs_phone: undefined,
-    _needs_website: undefined,
-    _needs_linkedin: undefined,
-    _needs_instagram: undefined,
-    _needs_x: undefined
+    x_username: xh,
+    company_about: row.company_about,
+    _needs_dm_llm: needsDmLlm,
+    _dm_text: dmText
   }
 }];

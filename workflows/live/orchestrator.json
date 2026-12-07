@@ -1,0 +1,664 @@
+{
+  "id": "hqvlwkPwoqrZ1msK",
+  "name": "ecoWise Leads - Daily Orchestrator",
+  "active": false,
+  "description": "Single daily 06:00 WAT master orchestrator that runs all 8 ecoWise lead-generation stages sequentially with fault isolation and logs completion to Data Tables.",
+  "parentFolderId": "BC3nXkEZIRMIxzcx",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "luflRG7nS0XawSOE",
+    "timezone": "Africa/Lagos",
+    "timeSavedPerExecution": 60,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": [
+    {
+      "name": "ecowise"
+    },
+    {
+      "name": "leads"
+    },
+    {
+      "name": "orchestrator"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "b7fc1a49-4918-42c6-9836-bfeb7d6f837a",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c46fb179-cbed-4776-be67-08f59f33257b",
+      "name": "Init Run ID",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "runId",
+              "value": "={{ 'run_' + $now.toFormat('yyyyMMdd_HHmmss') }}",
+              "type": "string"
+            },
+            {
+              "id": "r2",
+              "name": "startedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "95c46418-7857-495c-9001-d47ee7efe828",
+      "name": "1. Developer Leads Crawl",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "xc2ywAuGsGgiPy0n",
+          "cachedResultName": "ecoWise Developer Leads"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "17e7948c-8ebc-4d13-b113-e7dc48b52b11",
+      "name": "2. Lead Research Exa",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "zmb74Y2JZ0hVQwMI",
+          "cachedResultName": "ecoWise Lead Research"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "388410f2-fd03-4ad0-8079-06facb57771e",
+      "name": "3. Maps Leads",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AINonShEKSPMZHJl",
+          "cachedResultName": "ecoWise Maps Leads"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "50ca0a3e-9a56-40bf-81f4-53260e516882",
+      "name": "4. Website Finder",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "5H7pHyoUJr3mjVc1",
+          "cachedResultName": "ecoWise Website Finder"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f20088b4-d722-416e-a497-766b38f20ce1",
+      "name": "5. Crawl4AI Enrich",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "3KYjBPAVPY5pvQ3f",
+          "cachedResultName": "ecoWise Crawl4AI Enrich"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1110d81f-00d7-4236-98d0-1d48c8472bb3",
+      "name": "6. Draft Outreach",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lZO2wvNWYDfYmglg",
+          "cachedResultName": "ecoWise Draft Outreach"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "55661b4d-dfeb-45df-8883-c1778e8c0123",
+      "name": "7. CRM Sync Approved",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "nEfvYI9tLpAj1cfZ",
+          "cachedResultName": "ecoWise CRM Sync Approved"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "423ceac9-92ac-45c5-a5b2-c6d694723714",
+      "name": "8. Outreach Sender",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2016,
+        96
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "QYQXdFKp4X1vGOyL",
+          "cachedResultName": "ecoWise Outreach Sender"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "runId": "={{ $('Init Run ID').item.json.runId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "runId",
+              "displayName": "runId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "17824e5b-b644-4004-b042-cdbb4c0a9dc8",
+      "name": "Log Orchestrator Run",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "AdMeiCF8YXNtKxeP",
+          "cachedResultName": "ecowise_leads_observability"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "eventId": "={{ $('Init Run ID').item.json.runId }}",
+            "workflowId": "={{ $workflow.id }}",
+            "workflowName": "ecoWise Leads - Daily Orchestrator",
+            "executionId": "={{ $execution.id }}",
+            "nodeName": "Log Orchestrator Run",
+            "severity": "info",
+            "errorMessage": "",
+            "executionUrl": "={{ $execution.resumeUrl || \"\" }}",
+            "details_object": "={{ JSON.stringify({ startedAt: $('Init Run ID').item.json.startedAt, completedAt: $now.toISO(), stages: 8 }) }}"
+          },
+          "schema": [
+            {
+              "id": "eventId",
+              "displayName": "eventId",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflowId",
+              "displayName": "workflowId",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionId",
+              "displayName": "executionId",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionUrl",
+              "displayName": "executionUrl",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details_object",
+              "displayName": "details_object",
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c9ad2df7-15cc-48f4-bf0d-1c29634ebb65",
+      "name": "Daily 06:00 WAT",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Init Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Run ID": {
+      "main": [
+        [
+          {
+            "node": "1. Developer Leads Crawl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Developer Leads Crawl": {
+      "main": [
+        [
+          {
+            "node": "2. Lead Research Exa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Lead Research Exa": {
+      "main": [
+        [
+          {
+            "node": "3. Maps Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Maps Leads": {
+      "main": [
+        [
+          {
+            "node": "4. Website Finder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Website Finder": {
+      "main": [
+        [
+          {
+            "node": "5. Crawl4AI Enrich",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Crawl4AI Enrich": {
+      "main": [
+        [
+          {
+            "node": "6. Draft Outreach",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Draft Outreach": {
+      "main": [
+        [
+          {
+            "node": "7. CRM Sync Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. CRM Sync Approved": {
+      "main": [
+        [
+          {
+            "node": "8. Outreach Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Outreach Sender": {
+      "main": [
+        [
+          {
+            "node": "Log Orchestrator Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 06:00 WAT": {
+      "main": [
+        [
+          {
+            "node": "Init Run ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "c8990306-948d-49d6-872e-d65709b2924f",
+      "name": "Discovery Stage",
+      "nodeNames": [
+        "1. Developer Leads Crawl",
+        "2. Lead Research Exa",
+        "3. Maps Leads"
+      ],
+      "description": "Run curated crawl, Exa research, and Maps discovery sequentially."
+    },
+    {
+      "id": "c8760a90-033b-4b91-8b61-c63644fbf75c",
+      "name": "Enrich, Draft & Sync Stage",
+      "nodeNames": [
+        "4. Website Finder",
+        "5. Crawl4AI Enrich",
+        "6. Draft Outreach",
+        "7. CRM Sync Approved",
+        "8. Outreach Sender"
+      ],
+      "description": "Resolve websites, enrich contacts, draft 3-touch copy, sync CRM, and run gated sender."
+    }
+  ]
+}

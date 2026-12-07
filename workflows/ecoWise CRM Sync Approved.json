@@ -1,7 +1,30 @@
 {
+  "id": "nEfvYI9tLpAj1cfZ",
   "name": "ecoWise CRM Sync Approved",
   "active": false,
-  "description": "When review_status=Approved and twenty_company_id blank, create Twenty Company and write back id. Needs config.twenty_base_url.",
+  "description": "Idempotent find-or-create Twenty CRM sync for human-approved leads (Company + real named Person with strict E.164 phone parsing), writing IDs back by lead_id.",
+  "parentFolderId": "BC3nXkEZIRMIxzcx",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "errorWorkflow": "luflRG7nS0XawSOE",
+    "timezone": "Africa/Lagos",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timeSavedPerExecution": 15
+  },
+  "tags": [
+    {
+      "name": "ecowise"
+    },
+    {
+      "name": "leads"
+    },
+    {
+      "name": "crm"
+    }
+  ],
   "nodes": [
     {
       "parameters": {},
@@ -37,8 +60,12 @@
         288
       ],
       "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -55,7 +82,8 @@
           "mode": "name",
           "value": "leads"
         },
-        "options": {}
+        "options": {},
+        "executeOnce": false
       },
       "id": "2291dc04-23d9-44d5-9d04-13ac16df2e65",
       "name": "Read Leads",
@@ -66,15 +94,20 @@
         288
       ],
       "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
     },
     {
       "parameters": {
-        "jsCode": "// Why Code: pick Approved leads with no twenty_company_id; map lane -> leadSegment.\nconst cfgRows = $('Read Config').all().map(i => i.json);\nconst cfg = {};\nfor (const r of cfgRows) {\n const k = String(r.key || '').trim();\n if (!k || k === 'key') continue;\n cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.crm_sync_enabled || 'TRUE').toUpperCase() === 'FALSE') {\n return [{ json: { _empty: true, notes: 'crm_sync_enabled=FALSE' } }];\n}\nconst baseUrl = String(cfg.twenty_base_url || '').replace(/\\/$/, '');\nif (!baseUrl) {\n return [{ json: { _empty: true, error: 'missing_twenty_base_url', notes: 'Set config.twenty_base_url to your Contabo Twenty origin, e.g. https://twenty.example.com' } }];\n}\nconst laneMap = {\n developer: 'SOLAR_DEVELOPERS',\n asset_owner: 'ASSET_OWNERS',\n c_and_i: 'C_I_OWNERS',\n installer: 'INSTALLER'\n};\nconst out = [];\nfor (const r of $input.all().map(i => i.json)) {\n const org = String(r.organization_name || '').trim();\n if (!org) continue;\n const review = String(r.review_status || '').trim().toLowerCase();\n const sendOk = String(r.approved_to_send || '').trim().toUpperCase() === 'TRUE';\n if (review !== 'approved' && !sendOk) continue;\n if (String(r.twenty_company_id || '').trim()) continue;\n const lane = String(r.lane || '').trim().toLowerCase();\n const leadSegment = laneMap[lane] || 'SOLAR_DEVELOPERS';\n let domainHost = String(r.public_website || '').trim();\n if (domainHost) {\n domainHost = domainHost.replace(/^https?:\\/\\//i, '').replace(/^www\\./i, '').split('/')[0].trim();\n }\n const domainName = domainHost ? ('https://' + domainHost) : '';\n const capacity = r.capacity_kwp === '' || r.capacity_kwp == null ? null : Number(r.capacity_kwp);\n out.push({\n json: {\n ...r,\n twenty_base_url: baseUrl,\n leadSegment,\n domainName,\n estimatedCapacityKwp: Number.isFinite(capacity) ? capacity : null,\n state: String(r.region_or_state || '').trim(),\n linkedinUrl: String(r.linkedin_url || '').trim(),\n sourceUrl: String(r.source_url || '').trim()\n }\n });\n}\nif (!out.length) {\n return [{ json: { _empty: true, notes: 'No Approved rows missing twenty_company_id' } }];\n}\nreturn out.slice(0, 25);"
+        "jsCode": "// Why Code: pick Approved leads needing Twenty Company and/or Person sync, parse E.164 phone safely, and respect crm_sync_create_placeholder_person.\nconst cfgRows = $('Read Config').all().map(i => i.json || {});\nconst cfg = {};\nfor (const r of cfgRows) {\n  const k = String(r.key || '').trim();\n  if (k && k !== 'key') cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.crm_sync_enabled || 'TRUE').toUpperCase() === 'FALSE') {\n  return [{ json: { _empty: true, notes: 'crm_sync_enabled=FALSE' } }];\n}\nconst baseUrl = String(cfg.twenty_base_url || '').replace(/\\/$/, '');\nif (!baseUrl) {\n  return [{ json: { _empty: true, notes: 'missing_twenty_base_url' } }];\n}\nconst allowPlaceholder = String(cfg.crm_sync_create_placeholder_person || 'FALSE').toUpperCase() === 'TRUE';\n\nconst laneMap = {\n  developer: 'SOLAR_DEVELOPERS',\n  asset_owner: 'ASSET_OWNERS',\n  c_and_i: 'C_I_OWNERS',\n  'c&i': 'C_I_OWNERS',\n  'c&i buyer': 'C_I_OWNERS',\n  c_i: 'C_I_OWNERS',\n  installer: 'INSTALLER'\n};\n\nfunction parseTwentyPhone(raw) {\n  const s = String(raw || '').trim().replace(/^'/, '').replace(/[^\\d+]/g, '');\n  if (!s) return null;\n  if (/^\\+234([789]\\d{9})$/.test(s)) {\n    return { primaryPhoneNumber: s.slice(4), primaryPhoneCallingCode: '+234', primaryPhoneCountryCode: 'NG' };\n  }\n  if (/^234([789]\\d{9})$/.test(s)) {\n    return { primaryPhoneNumber: s.slice(3), primaryPhoneCallingCode: '+234', primaryPhoneCountryCode: 'NG' };\n  }\n  if (/^0([789]\\d{9})$/.test(s)) {\n    return { primaryPhoneNumber: s.slice(1), primaryPhoneCallingCode: '+234', primaryPhoneCountryCode: 'NG' };\n  }\n  return null;\n}\n\nconst out = [];\nfor (const r of $input.all().map(i => i.json || {})) {\n  const org = String(r.organization_name || '').trim();\n  const lid = String(r.lead_id || '').trim();\n  if (!org || !lid) continue;\n  const review = String(r.review_status || '').trim().toLowerCase();\n  const approvedToSend = String(r.approved_to_send || '').toUpperCase() === 'TRUE';\n  if (!(review === 'approved' || approvedToSend)) continue;\n\n  const hasCompany = Boolean(String(r.twenty_company_id || '').trim());\n  const hasPerson = Boolean(String(r.twenty_person_id || '').trim());\n  const firstName = String(r.contact_first_name || '').trim();\n  const lastName = String(r.contact_last_name || '').trim();\n  const email = String(r.public_email || '').trim();\n  const hasNamedHuman = Boolean(firstName || lastName);\n  const eligibleForPerson = hasNamedHuman || (allowPlaceholder && Boolean(email));\n\n  const needsCompany = !hasCompany;\n  const needsPerson = !hasPerson && eligibleForPerson;\n  if (!needsCompany && !needsPerson) continue;\n\n  const lane = String(r.lane || '').trim().toLowerCase();\n  const leadSegment = laneMap[lane] || 'SOLAR_DEVELOPERS';\n  let domainHost = String(r.public_website || '').trim();\n  if (domainHost) domainHost = domainHost.replace(/^https?:\\/\\//i, '').replace(/^www\\./i, '').split('/')[0].trim();\n  const domainName = domainHost ? ('https://' + domainHost) : '';\n  const capacity = r.capacity_kwp === '' || r.capacity_kwp == null ? null : Number(r.capacity_kwp);\n\n  const os = String(r.outreach_status || '').toLowerCase();\n  let personOutreach = 'NEW';\n  if (os.includes('replied')) personOutreach = 'REPLIED';\n  else if (os.includes('qualified')) personOutreach = 'QUALIFIED';\n  else if (os.includes('sent') || os.includes('contacted')) personOutreach = 'CONTACTED';\n  else if (os.includes('draft')) personOutreach = 'QUEUED';\n\n  out.push({\n    json: {\n      lead_id: lid,\n      organization_name: org,\n      city: String(r.city || '').trim(),\n      state: String(r.region_or_state || '').trim(),\n      country: String(r.country || 'Nigeria').trim(),\n      twenty_company_id: String(r.twenty_company_id || '').trim().replace(/^'/, ''),\n      twenty_person_id: String(r.twenty_person_id || '').trim().replace(/^'/, ''),\n      contact_first_name: firstName,\n      contact_last_name: lastName || (allowPlaceholder ? (org + ' (contact)') : ''),\n      contact_role: String(r.contact_role || '').trim(),\n      contact_linkedin_url: String(r.contact_linkedin_url || '').trim(),\n      public_email: email,\n      twenty_phone: parseTwentyPhone(r.public_phone),\n      twenty_base_url: baseUrl,\n      leadSegment,\n      domainName,\n      estimatedCapacityKwp: Number.isFinite(capacity) && capacity > 0 ? capacity : null,\n      linkedinUrl: String(r.linkedin_url || '').trim(),\n      sourceUrl: String(r.source_url || '').trim(),\n      person_outreach_status: personOutreach,\n      notes: String(r.notes || '').trim(),\n      _needs_company: needsCompany,\n      _needs_person: needsPerson\n    }\n  });\n}\n\nif (!out.length) {\n  return [{ json: { _empty: true, notes: 'No Approved rows missing CRM records' } }];\n}\nreturn out.slice(0, 25);\n"
       },
       "id": "f5fc373a-0b1c-44b9-a901-fd9ea8136c1f",
       "name": "Select Approved Missing CRM",
@@ -145,14 +178,14 @@
       "parameters": {
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
-        "jsonBody": "={{ JSON.stringify({ name: $json.organization_name, domainName: $json.domainName ? { primaryLinkUrl: $json.domainName } : undefined, linkedinLink: $json.linkedinUrl ? { primaryLinkUrl: $json.linkedinUrl } : undefined, address: { addressCity: $json.city || '', addressState: $json.state || '', addressCountry: $json.country || 'Nigeria' }, leadSegment: $json.leadSegment, estimatedCapacityKwp: $json.estimatedCapacityKwp, sourceUrl: $json.sourceUrl ? { primaryLinkUrl: $json.sourceUrl } : undefined }) }}",
+        "jsonBody": "={{ JSON.stringify({ name: $('Loop CRM Rows').item.json.organization_name, domainName: $('Loop CRM Rows').item.json.domainName ? { primaryLinkUrl: $('Loop CRM Rows').item.json.domainName } : undefined, linkedinLink: $('Loop CRM Rows').item.json.linkedinUrl ? { primaryLinkUrl: $('Loop CRM Rows').item.json.linkedinUrl } : undefined, address: { addressCity: $('Loop CRM Rows').item.json.city || '', addressState: $('Loop CRM Rows').item.json.state || '', addressCountry: $('Loop CRM Rows').item.json.country || 'Nigeria' }, leadSegment: $('Loop CRM Rows').item.json.leadSegment, estimatedCapacityKwp: $('Loop CRM Rows').item.json.estimatedCapacityKwp, sourceUrl: $('Loop CRM Rows').item.json.sourceUrl ? { primaryLinkUrl: $('Loop CRM Rows').item.json.sourceUrl } : undefined }) }}",
         "method": "POST",
         "options": {
           "timeout": 30000
         },
         "sendBody": true,
         "specifyBody": "json",
-        "url": "={{ $json.twenty_base_url + '/rest/companies' }}"
+        "url": "={{ $('Select Approved Missing CRM').first().json.twenty_base_url + '/rest/companies' }}"
       },
       "id": "27b78c38-a853-47e4-95e3-4393a3c748c9",
       "name": "Create Company Twenty",
@@ -163,15 +196,20 @@
         192
       ],
       "notes": "POST /rest/companies. Requires config.twenty_base_url and Twenty CRM API Header Auth.",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
       "credentials": {
         "httpHeaderAuth": {
+          "id": "REDACTED",
           "name": "Twenty CRM API"
         }
       }
     },
     {
       "parameters": {
-        "jsCode": "// Why Code: pull created company id onto the lead row for sheet upsert.\nconst lead = $('Loop CRM Rows').item.json;\nconst raw = $input.first().json || {};\nconst id = String(\n  (raw.data && raw.data.createCompany && raw.data.createCompany.id) ||\n  (raw.data && raw.data.id) ||\n  raw.id ||\n  (raw.company && raw.company.id) ||\n  ''\n).trim();\nreturn [{\n  json: {\n    ...lead,\n    twenty_company_id: id,\n    notes: [String(lead.notes || '').trim(), id ? ('twenty=' + id) : 'twenty_create_failed'].filter(Boolean).join(' | ')\n  }\n}];"
+        "jsCode": "// Why Code: extract created OR found Twenty company ID cleanly without duplicating notes.\nconst lead = $('Loop CRM Rows').item.json || {};\nconst raw = $input.first().json || {};\nconst fresh = String(\n  raw._existing_company_id ||\n  (raw.data && raw.data.createCompany && raw.data.createCompany.id) ||\n  (raw.data && raw.data.id) ||\n  raw.id ||\n  (raw.company && raw.company.id) ||\n  ''\n).trim().replace(/^'/, '');\nconst id = fresh || String(lead.twenty_company_id || '').trim().replace(/^'/, '');\nlet notes = String(lead.notes || '').trim();\nif (!fresh && !id && !notes.includes('twenty_company_failed')) {\n  notes = [notes, 'twenty_company_failed'].filter(Boolean).join(' | ');\n}\nreturn [{\n  json: {\n    lead_id: lead.lead_id,\n    twenty_company_id: id,\n    notes\n  }\n}];\n"
       },
       "id": "d9d3e64c-4b97-4eba-9d41-ffa473e84c26",
       "name": "Attach Twenty Id",
@@ -196,16 +234,40 @@
           "value": "leads"
         },
         "columns": {
-          "mappingMode": "autoMapInputData",
+          "mappingMode": "defineBelow",
           "matchingColumns": [
             "lead_id"
           ],
-          "value": {},
-          "schema": []
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "notes": "={{ $json.notes }}",
+            "twenty_company_id": "={{ $json.twenty_company_id }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "lead_id",
+              "id": "lead_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "twenty_company_id",
+              "id": "twenty_company_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "notes",
+              "id": "notes",
+              "type": "string"
+            }
+          ]
         },
         "options": {
-          "cellFormat": "USER_ENTERED"
-        }
+          "cellFormat": "RAW"
+        },
+        "resource": "sheet"
       },
       "id": "3da4d305-f729-42af-9499-8633da750a56",
       "name": "Write twenty_company_id",
@@ -215,8 +277,12 @@
         1792,
         224
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -252,52 +318,60 @@
           "value": {
             "date_run": "={{ $now.toISO() }}",
             "source_name": "Twenty CRM Sync",
-            "source_url": "crm://approved",
+            "source_url": "crm://twenty",
             "items_found": "0",
-            "status": "={{ $json.error || 'ok_no_candidates' }}",
-            "notes": "={{ $json.notes || \"\" }}"
+            "status": "ok_no_candidates",
+            "notes": "={{ String($json.notes || 'no_approved_rows') }}",
+            "workflow": "ecoWise CRM Sync Approved"
           },
           "schema": [
             {
-              "id": "date_run",
+              "canBeUsedToMatch": false,
               "displayName": "date_run",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "date_run",
+              "type": "string"
             },
             {
-              "id": "source_name",
+              "canBeUsedToMatch": false,
+              "displayName": "workflow",
+              "id": "workflow",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
               "displayName": "source_name",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_name",
+              "type": "string"
             },
             {
-              "id": "source_url",
+              "canBeUsedToMatch": false,
               "displayName": "source_url",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_url",
+              "type": "string"
             },
             {
-              "id": "items_found",
+              "canBeUsedToMatch": false,
               "displayName": "items_found",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "items_found",
+              "type": "string"
             },
             {
-              "id": "status",
+              "canBeUsedToMatch": false,
               "displayName": "status",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "status",
+              "type": "string"
             },
             {
-              "id": "notes",
+              "canBeUsedToMatch": false,
               "displayName": "notes",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "notes",
+              "type": "string"
             }
           ]
         },
         "options": {
-          "useAppend": true
+          "useAppend": true,
+          "cellFormat": "USER_ENTERED"
         }
       },
       "id": "8c4e3964-b2b5-407c-b0f3-f0c02c22be69",
@@ -308,10 +382,407 @@
         1120,
         368
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "executeOnce": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
+      }
+    },
+    {
+      "id": "eb8a626b-bc25-4aa0-9914-a65cc5fcfdc8",
+      "name": "Has Company Id?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2016,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "has-company-id",
+              "leftValue": "={{ $json.twenty_company_id }}",
+              "operator": {
+                "operation": "notEmpty",
+                "type": "string"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "523f7c16-7912-4a75-b748-694a508c5dc8",
+      "name": "Create Person Twenty",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2240,
+        160
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ name: { firstName: $('Loop CRM Rows').item.json.contact_first_name || '', lastName: $('Loop CRM Rows').item.json.contact_last_name || '' }, jobTitle: $('Loop CRM Rows').item.json.contact_role || undefined, emails: $('Loop CRM Rows').item.json.public_email ? { primaryEmail: $('Loop CRM Rows').item.json.public_email } : undefined, phones: $('Loop CRM Rows').item.json.twenty_phone || undefined, linkedinLink: $('Loop CRM Rows').item.json.contact_linkedin_url ? { primaryLinkUrl: $('Loop CRM Rows').item.json.contact_linkedin_url } : undefined, companyId: $('Check Found Person').item.json.twenty_company_id, outreachStatus: $('Loop CRM Rows').item.json.person_outreach_status || 'NEW' }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "={{ $('Select Approved Missing CRM').first().json.twenty_base_url + '/rest/people' }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "Twenty CRM API"
+        }
+      }
+    },
+    {
+      "id": "db9c502e-b631-43b4-8a11-afb0f40e7740",
+      "name": "Attach Person Id",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: extract created OR found Twenty person ID cleanly without duplicating notes.\nconst lead = $('Loop CRM Rows').item.json || {};\nconst chk = $('Check Found Person').item.json || {};\nconst raw = $input.first().json || {};\nconst fresh = String(\n  raw._existing_person_id ||\n  (raw.data && raw.data.createPerson && raw.data.createPerson.id) ||\n  (raw.data && raw.data.id) ||\n  raw.id ||\n  (raw.person && raw.person.id) ||\n  ''\n).trim().replace(/^'/, '');\nconst id = fresh || String(lead.twenty_person_id || '').trim().replace(/^'/, '');\nconst coId = String(chk.twenty_company_id || lead.twenty_company_id || '').trim().replace(/^'/, '');\nlet notes = String(lead.notes || '').trim();\nif (!fresh && !id && !notes.includes('twenty_person_failed')) {\n  const errMsg = raw.error && raw.error.message ? String(raw.error.message).slice(0, 80) : 'create_failed';\n  notes = [notes, 'twenty_person_failed:' + errMsg].filter(Boolean).join(' | ');\n}\nreturn [{\n  json: {\n    lead_id: lead.lead_id,\n    twenty_company_id: coId,\n    twenty_person_id: id,\n    notes\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "91d11f66-7209-4a30-90e9-3ba607369c58",
+      "name": "Write twenty_person_id",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2688,
+        160
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "lead_id"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "lead_id",
+              "id": "lead_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "twenty_company_id",
+              "id": "twenty_company_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "twenty_person_id",
+              "id": "twenty_person_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "notes",
+              "id": "notes",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "notes": "={{ $json.notes }}",
+            "twenty_company_id": "={{ $json.twenty_company_id }}",
+            "twenty_person_id": "={{ $json.twenty_person_id }}"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "operation": "appendOrUpdate",
+        "options": {
+          "cellFormat": "RAW"
+        },
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leads"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "bc8fbf3b-5c87-4af1-a874-b1297d004432",
+      "name": "Lead Needs Company?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        384
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "needs-company",
+              "leftValue": "={{ $json._needs_company }}",
+              "operator": {
+                "operation": "true",
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "97f08bf3-e094-43e3-8a12-be5c032e738e",
+      "name": "On Orchestrator Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "runId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b35e5c0e-81f8-447a-8baa-6222ebe375e7",
+      "name": "Find Company Twenty",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        -180
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "GET",
+        "options": {
+          "timeout": 30000
+        },
+        "url": "={{ $('Select Approved Missing CRM').first().json.twenty_base_url + '/rest/companies?limit=50' }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "Twenty CRM API"
+        }
+      }
+    },
+    {
+      "id": "d13f2139-b8f6-4981-97b2-233d1490f610",
+      "name": "Check Found Company",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1580,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: match existing Twenty companies by domain or normalized name for idempotent find-or-create.\nconst lead = $('Loop CRM Rows').item.json || {};\nconst raw = $input.first().json || {};\nconst list = (raw.data && raw.data.companies) || raw.companies || raw.records || [];\nfunction norm(s) {\n  return String(s || '').toLowerCase().replace(/\\b(limited|ltd|plc|nigeria|nig|inc|llc|group|company|co)\\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();\n}\nfunction host(u) {\n  return String(u || '').toLowerCase().replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0].trim();\n}\nconst targetName = norm(lead.organization_name);\nconst targetHost = host(lead.domainName || lead.public_website);\nlet existingId = '';\nfor (const c of list) {\n  const cn = norm(c.name);\n  const ch = host(c.domainName && c.domainName.primaryLinkUrl);\n  if ((targetHost && ch && ch === targetHost) || (targetName && cn && cn === targetName)) {\n    existingId = String(c.id || '').trim();\n    break;\n  }\n}\nreturn [{ json: Object.assign({}, lead, { _existing_company_id: existingId, _company_found: Boolean(existingId) }) }];\n"
+      }
+    },
+    {
+      "id": "6bf18064-752f-4392-8518-eaa42db9dd13",
+      "name": "Company Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        -180
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "co-exists",
+              "leftValue": "={{ $json._company_found }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "34832f54-b66a-4fbf-8432-f73c1d15a752",
+      "name": "Needs Person Sync?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2480,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "wants-person",
+              "leftValue": "={{ $('Loop CRM Rows').item.json._needs_person }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f5181625-e9b3-44e5-b1ae-b6591549289e",
+      "name": "Find Person Twenty",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2700,
+        100
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "GET",
+        "options": {
+          "timeout": 30000
+        },
+        "url": "={{ $('Select Approved Missing CRM').first().json.twenty_base_url + '/rest/people?limit=100' }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "Twenty CRM API"
+        }
+      }
+    },
+    {
+      "id": "94e52599-aef5-4f74-9f2b-cb2031c50f65",
+      "name": "Check Found Person",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: match existing Twenty person by primary email or companyId+name for idempotent find-or-create.\nconst lead = $('Loop CRM Rows').item.json || {};\nlet coId = String(lead.twenty_company_id || '').trim();\ntry {\n  const fromCo = $('Has Company Id?').item.json;\n  if (fromCo && fromCo.twenty_company_id) coId = String(fromCo.twenty_company_id).trim();\n} catch (e) {}\nconst raw = $input.first().json || {};\nconst list = (raw.data && raw.data.people) || raw.people || raw.records || [];\nconst targetEmail = String(lead.public_email || '').trim().toLowerCase();\nlet existingId = '';\nfor (const p of list) {\n  const pe = String((p.emails && p.emails.primaryEmail) || '').trim().toLowerCase();\n  if (targetEmail && pe && pe === targetEmail) {\n    existingId = String(p.id || '').trim();\n    break;\n  }\n}\nreturn [{ json: Object.assign({}, lead, { twenty_company_id: coId, _existing_person_id: existingId, _person_found: Boolean(existingId) }) }];\n"
+      }
+    },
+    {
+      "id": "3a911052-db7e-4b8e-8e7e-289ab40f8f19",
+      "name": "Person Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3140,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "per-exists",
+              "leftValue": "={{ $json._person_found }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "options": {}
       }
     }
   ],
@@ -400,7 +871,76 @@
         ]
       ]
     },
+    "Loop CRM Rows": {
+      "main": [
+        [
+          {
+            "node": "CRM Sync Complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lead Needs Company?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Write twenty_company_id": {
+      "main": [
+        [
+          {
+            "node": "Has Company Id?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Company Id?": {
+      "main": [
+        [
+          {
+            "node": "Needs Person Sync?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop CRM Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Person Twenty": {
+      "main": [
+        [
+          {
+            "node": "Attach Person Id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Person Id": {
+      "main": [
+        [
+          {
+            "node": "Write twenty_person_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write twenty_person_id": {
       "main": [
         [
           {
@@ -411,11 +951,62 @@
         ]
       ]
     },
-    "Loop CRM Rows": {
+    "On Orchestrator Call": {
       "main": [
         [
           {
-            "node": "CRM Sync Complete",
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Needs Company?": {
+      "main": [
+        [
+          {
+            "node": "Find Company Twenty",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs Person Sync?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Company Twenty": {
+      "main": [
+        [
+          {
+            "node": "Check Found Company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Found Company": {
+      "main": [
+        [
+          {
+            "node": "Company Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Company Exists?": {
+      "main": [
+        [
+          {
+            "node": "Attach Twenty Id",
             "type": "main",
             "index": 0
           }
@@ -428,17 +1019,112 @@
           }
         ]
       ]
+    },
+    "Needs Person Sync?": {
+      "main": [
+        [
+          {
+            "node": "Find Person Twenty",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop CRM Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Person Twenty": {
+      "main": [
+        [
+          {
+            "node": "Check Found Person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Found Person": {
+      "main": [
+        [
+          {
+            "node": "Person Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Person Exists?": {
+      "main": [
+        [
+          {
+            "node": "Attach Person Id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Person Twenty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "availableInMCP": true,
-    "binaryMode": "separate"
-  },
-  "meta": {
-    "aiBuilderAssisted": true,
-    "builderVariant": "mcp"
-  },
-  "nodeGroups": [],
-  "tags": []
+  "nodeGroups": [
+    {
+      "id": "crm_load",
+      "name": "Load & Select Approved",
+      "nodeNames": [
+        "Read Config",
+        "Read Leads",
+        "Select Approved Missing CRM"
+      ],
+      "description": "Loads config and leads, filters human-approved rows missing CRM records, and validates E.164 phones."
+    },
+    {
+      "id": "crm_co_find",
+      "name": "Find Company",
+      "nodeNames": [
+        "Find Company Twenty",
+        "Check Found Company"
+      ],
+      "description": "Looks up existing Twenty Companies before creating to prevent duplicates."
+    },
+    {
+      "id": "crm_co_save",
+      "name": "Attach & Save Company ID",
+      "nodeNames": [
+        "Attach Twenty Id",
+        "Write twenty_company_id"
+      ],
+      "description": "Persists Twenty company UUID back to leads matched on lead_id."
+    },
+    {
+      "id": "crm_per_find",
+      "name": "Find Person",
+      "nodeNames": [
+        "Find Person Twenty",
+        "Check Found Person"
+      ],
+      "description": "Looks up existing Twenty People by email before creating."
+    },
+    {
+      "id": "crm_per_save",
+      "name": "Attach & Save Person ID",
+      "nodeNames": [
+        "Attach Person Id",
+        "Write twenty_person_id"
+      ],
+      "description": "Persists Twenty person UUID back to leads matched on lead_id."
+    }
+  ]
 }

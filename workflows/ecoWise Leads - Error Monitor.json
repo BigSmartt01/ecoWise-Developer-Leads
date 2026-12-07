@@ -1,0 +1,147 @@
+{
+  "id": "luflRG7nS0XawSOE",
+  "name": "ecoWise Leads - Error Monitor",
+  "active": true,
+  "description": "Catches unhandled failures across all ecoWise Leads workflows, persists structured records to ecowise_leads_observability Data Table, and mirrors alerts to sources_log. Replaces silent production failures.",
+  "parentFolderId": "BC3nXkEZIRMIxzcx",
+  "settings": {
+    "timezone": "Africa/Lagos",
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timeSavedPerExecution": 5
+  },
+  "tags": [
+    {
+      "name": "ecowise"
+    },
+    {
+      "name": "error-monitor"
+    },
+    {
+      "name": "leads"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "626a3555-a96d-4c8b-ae9f-9afab5b3c28f",
+      "name": "On Workflow Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "39d698ac-048a-4916-b011-c33bc710f80a",
+      "name": "Log Error To Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "AdMeiCF8YXNtKxeP",
+          "cachedResultName": "ecowise_leads_observability"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "eventId": "={{ 'err_' + ($('On Workflow Error').item.json.execution?.id || $now.toMillis()) }}",
+            "workflowId": "={{ $('On Workflow Error').item.json.workflow?.id || 'unknown' }}",
+            "workflowName": "={{ $('On Workflow Error').item.json.workflow?.name || 'unknown' }}",
+            "executionId": "={{ String($('On Workflow Error').item.json.execution?.id || '') }}",
+            "nodeName": "={{ $('On Workflow Error').item.json.execution?.lastNodeExecuted || 'unknown' }}",
+            "severity": "error",
+            "errorMessage": "={{ String($('On Workflow Error').item.json.execution?.error?.message || 'Unhandled workflow error').slice(0, 500) }}",
+            "executionUrl": "={{ $('On Workflow Error').item.json.execution?.url || '' }}",
+            "details_object": "={{ JSON.stringify({ mode: $('On Workflow Error').item.json.execution?.mode || '', description: $('On Workflow Error').item.json.execution?.error?.description || '', stack: String($('On Workflow Error').item.json.execution?.error?.stack || '').slice(0, 600) }) }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "d2540f26-d5e1-4578-9483-5a6045410deb",
+      "name": "Append Error To Sources Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Google Sheets account"
+        }
+      },
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date_run": "={{ $now.toISO() }}",
+            "workflow": "={{ $('On Workflow Error').item.json.workflow?.name || 'unknown' }}",
+            "source_name": "={{ $('On Workflow Error').item.json.execution?.lastNodeExecuted || 'unknown' }}",
+            "source_url": "={{ $('On Workflow Error').item.json.execution?.url || '' }}",
+            "items_found": "0",
+            "status": "workflow_error",
+            "notes": "={{ String($('On Workflow Error').item.json.execution?.error?.message || 'Unhandled error').slice(0, 300) }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Log Error To Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Error To Data Table": {
+      "main": [
+        [
+          {
+            "node": "Append Error To Sources Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": []
+}

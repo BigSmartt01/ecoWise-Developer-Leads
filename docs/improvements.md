@@ -1,139 +1,18 @@
-# ecoWise Developer Leads — Roadmap & Improvements
+# ecoWise Developer Leads: Improvements & Phase Status
 
-Status tags: `done` | `building` | `next` | `blocked` | `later` | `wont_now`
+Last updated: 2026-12-07
 
-Rules locked by Ayodele (2026-12-02 / 2026-12-03):
-
-- Stack is Contabo for n8n, Crawl4AI, and Twenty CRM.
-- Sheets is the working lead store until leads are accurate enough; then migrate to Twenty.
-- Structure Sheets so Twenty migration is a clean map, not a rewrite.
-- Onboarding Drive/workflows stay untouched until leads are proven and Ayodele says go.
-- Execution mode is whatever Ayodele asks that session (architect or implement).
-- Missing free credential: keep building, do not test that path; list the credential at the end.
-- Confirm a feature with a real run when credentials exist, tag it `done`, commit, then move on.
-- Schedule, broad open-web hunting, and auto cold email send arrive step by step after research quality is solid.
-- Research agent is required. Approved-only sender is a separate workflow.
-- Filters: country first, then optional region/city; optional min/max kWp. City cannot activate without country.
-- Research search provider: **Exa** (not Perplexity).
-- Email verifier: **QuickEmailVerification**.
-- API keys: Contabo n8n credentials or `.env` (see `docs/n8n_secrets_on_contabo.md`).
-
----
-
-## Phase 0 — Operating rules & docs
-
-| ID | Item | Status |
+| Phase / Initiative | Status | Notes / Proof |
 |---|---|---|
-| P0.1 | Contabo stack facts in AGENTS + project skill | `done` |
-| P0.2 | Remove architect-only default | `done` |
-| P0.3 | Onboarding hard lock until go-ahead | `done` |
-| P0.4 | Sheets-first → Twenty-later migration contract | `done` |
-| P0.5 | Credential rule: build without test when key missing | `done` |
-| P0.6 | Contabo secrets / `.env` pattern doc | `done` (`docs/n8n_secrets_on_contabo.md`) |
-
-## Phase 1 — Data contract (Sheets → Twenty-ready)
-
-| ID | Item | Status |
-|---|---|---|
-| P1.1 | Add `config` tab (country, region, city, min/max kWp, lanes, research limits) | `done` |
-| P1.2 | Expand `leads` columns for stable `lead_id`, geo, capacity_kwp, quality, drafts, approval, twenty_id | `done` |
-| P1.3 | Document column → Twenty Company field map | `done` (`docs/data_contract.md`) |
-| P1.4 | Eligibility gates from knowledge base (NG, 10 kWp–15 MWp default) | `done` (defaults in config) |
-
-## Phase 2 — Research agent (Exa)
-
-| ID | Item | Status |
-|---|---|---|
-| P2.1 | Build `ecoWise Lead Research` workflow in Leads folder | `done` (`zmb74Y2JZ0hVQwMI`, Exa rewrite; old Perplexity `1YyoJS2FAwcjM8wT` archived) |
-| P2.2 | System prompt from knowledge base + compliant research rules | `done` (`prompts/lead_research_system.md`) |
-| P2.3 | Read `config` filters into the research brief | `done` |
-| P2.4 | Parse candidates → validate → append `leads` + `sources_log` | `done` (proven exec 338) |
-| P2.5 | Hard ICP reject: ministries, MDAs, NERC, REA-as-agency, associations-without-assets | `done` (classifier + Code blocklist) |
-| P2.6 | Bind Exa credential and prove one run | `done` (exec 338; 6 leads appended; IF branch fixed) |
-
-## Phase 3 — Crawl path hardening (existing workflow)
-
-| ID | Item | Status |
-|---|---|---|
-| P3.1 | Fix extractor model mismatch | `later` |
-| P3.2 | Fix `sources_log.items_found` | `later` |
-| P3.3 | Apply `config` filters after extract | `later` |
-| P3.4 | Sheet-side dedupe by org + source domain | `later` |
-| P3.5 | One-source live proof run | `later` |
-
-## Phase 4 — Personalized draft + approved sender
-
-| ID | Item | Status |
-|---|---|---|
-| P4.1 | Draft generator: Hook → Challenge → Takeaway → Invitation | `done` (`lZO2wvNWYDfYmglg`, untested) |
-| P4.2 | ecoWise HTML template with logo | `done` (`templates/outreach_email.html` + inline wrap) |
-| P4.3 | Write drafts into lead row; never send from draft workflow | `done` |
-| P4.4 | Separate `ecoWise Outreach Sender` for `approved_to_send=TRUE` | `done` (`QYQXdFKp4X1vGOyL`; old `GEYU2oVoV0yIO3fZ` archived) |
-| P4.5 | Live send test after Ayodele approves a row | `later` |
-
-## Phase 5 — Email verification (QuickEmailVerification)
-
-| ID | Item | Status |
-|---|---|---|
-| P5.1 | Add `email_status` / `email_checked_at` columns | `done` |
-| P5.2 | Wire QuickEmailVerification into sender | `done` (bound: `QuickEmailVerification API Key`) |
-| P5.3 | Sender blocks when verification enabled and status not valid | `done` |
-
-Set `config.email_verification_enabled=TRUE` when ready to enforce QEV before send.
-
-## Phase 6 — Google Maps lead generation
-
-| ID | Item | Status |
-|---|---|---|
-| P6.1 | Feasibility note | `done` (yes, separate channel) |
-| P6.2 | Separate Maps harvest workflow → same `leads` schema | `done` (`AINonShEKSPMZHJl`) |
-| P6.3 | Bind Google Places credential and prove one run | `done` (exec 342; 8 maps leads appended) |
-
-**Decision:** Multiple discovery channels share one Twenty-ready schema and the same `config` filters. Maps helps installers and C&I EPCs with public listings. Keep Maps as its own workflow (`source_channel=maps`).
-
-## Phase 7 — Later product features
-
-| ID | Item | Status |
-|---|---|---|
-| P7.1 | Schedule trigger after research + crawl quality is proven | `later` |
-| P7.2 | Broader open-web hunting beyond curated sources + research briefs | `later` |
-| P7.3 | Auto cold email send (still from approved queue only) | `later` |
-| P7.4 | Twenty CRM migration once lead accuracy is accepted | `building` (sync-on-approve workflow live; needs `twenty_base_url`) |
-| P7.5 | WhatsApp or Telegram chatbot after leads + onboarding go-ahead | `later` |
-| P7.6 | Onboarding automation touch | `wont_now` |
-
-## Live Contabo workflows (Leads folder)
-
-| Name | ID | Role | Active |
-|---|---|---|---|
-| ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` | Crawl curated sources | false |
-| ecoWise Lead Research | `zmb74Y2JZ0hVQwMI` | Exa + Anthropic Haiku ICP → Sheets | false |
-| ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` | Draft only | false |
-| ecoWise Outreach Sender | `QYQXdFKp4X1vGOyL` | QEV gate + approved Gmail send | false |
-| ecoWise Maps Leads | `AINonShEKSPMZHJl` | Places → Sheets | false |
-| ecoWise CRM Sync Approved | `nEfvYI9tLpAj1cfZ` | Approved Sheets → Twenty Company | false |
-
-Archived: Perplexity research `1YyoJS2FAwcjM8wT`, prior sender `GEYU2oVoV0yIO3fZ`.
-
-## Credential checklist
-
-| Need | Present? | Action |
-|---|---|---|
-| Google Sheets | yes | reuse |
-| Crawl4AI Local | yes | reuse |
-| OpenAI | yes | research classify + draft |
-| Gmail account | yes | sender |
-| Twenty CRM API | yes | MCP R/W verified; Sheets-first until quality OK; field map in data_contract |
-| Exa AI APIKey | yes (Header Auth) | bound on Lead Research |
-| QuickEmailVerification API Key | yes (Query Auth) | bound on Outreach Sender |
-| GooglePlaces | yes (Header Auth `X-Goog-Api-Key`) | bound on Maps Leads (Places API New) |
-| Perplexity API | n/a | retired for this project |
-
-## Next
-
-1. Set `config.twenty_base_url` then approve 1–2 research rows and run CRM Sync
-2. Re-run Lead Research (email hunt + Felicity/SunKing seeds); review new public emails
-3. Draft Outreach proof once a row has `public_email` + no draft yet
-4. Optional: Crawl4AI contact-page enrichment for website-with-no-email rows
-5. Delete Twenty `AUTOMATION_PROSPECT` option in Data model UI
-3. Leave all workflows inactive until Ayodele approves activation
+| Archive unauthenticated Testing utilities (SSRF/token leak) | `done` | Archived `LAl1RQzlRBTaVRwr`, `zsdBLuE2V87p8q85`, `1qPc56VXH0Cviy5V` |
+| Dedicated Error Monitor + Observability Data Table | `done` | `luflRG7nS0XawSOE` published; wired to all 9 workflows |
+| Clean 50-col Sheets schema + `suppression` tab + Twenty cleanup | `done` | Zero duplicate/leaked columns; custom `State` field deleted |
+| Single Daily Orchestrator (06:00 WAT) replacing broken 6-field crons | `done` | `hqvlwkPwoqrZ1msK` (`exec 896`) |
+| SHA-256 content-hash Data Table cache in `Developer Leads` | `done` | `exec 885` (9 leads) -> `exec 886` (6/6 cache hits, 0 LLM calls) |
+| Migrate paid Haiku / Agent v3.1 to free `GeminiFreeTier` (`gemini-3.1-flash-lite-preview`) | `done` | Live-verified across `Research`, `Developer Leads`, `Enrich`, `Draft` |
+| Fix `Crawl4AI Enrich` queue starvation + decision-maker extraction | `done` | `exec 889` (enriched) -> `exec 891` (7.8s, 0 re-crawls) |
+| Plain-text 3-touch outreach drafts with GS23750 economics & Segment A/B/C | `done` | `exec 892` (8 clean 3-touch sequences, 0 em-dashes) |
+| Idempotent Twenty CRM Find-or-Create + no `(auto)` placeholders | `done` | `exec 894` + `exec 895` (1 company, 0 duplicates, 0 placeholders) |
+| Fix `Outreach Sender` `$json` spam-loop/crash bugs & QEV dead code | `done` | Unified named-node path, auto-suppression, `exec 878` (`skipped_disabled`) |
+| Connect warmed secondary sending domain & enable live sending | `pending_user` | Reconnect expired Gmail/SMTP credential, then flip `sender_enabled=TRUE` |
+| Publish `ecoWise Leads - Daily Orchestrator` | `pending_user` | Publish `hqvlwkPwoqrZ1msK` once Ayodele approves go-live |

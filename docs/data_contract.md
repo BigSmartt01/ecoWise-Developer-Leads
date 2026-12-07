@@ -1,105 +1,70 @@
-# Sheets → Twenty data contract
+# ecoWise Developer Leads: Data Contract (v2, 50 Columns)
 
-Sheets is the working system of record until lead quality is accepted.
-Every channel (crawl, research, maps later) writes the same columns.
+Workbook: **ecoWise Developer Leads** (`1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4`)
 
-## `config` tab
+## `leads` Tab (`A:AX`, 50 Columns, Zero Duplicates)
 
-Key/value filters. City is ignored unless `country` is set.
+| Col | Column Name | Type / Values | Owner |
+|---|---|---|---|
+| A | `lead_id` | Stable unique key (`crawl_*`, `ex_*`, `maps_*`) | Discovery |
+| B | `date_found` | ISO date/timestamp | Discovery |
+| C | `account_tier` | `Tier 1`, `Tier 2`, `Tier 3` | Discovery |
+| D | `organization_name` | Private-sector company name only | Discovery |
+| E | `lane` | `developer`, `asset_owner`, `c_and_i`, `installer` | Discovery |
+| F | `developer_type` | Descriptive subtype | Discovery |
+| G | `segment` | `A` (isolated mini-grid), `B` (interconnected mini-grid or C&I), `C` (EPC/installer) | Discovery / Draft |
+| H | `country` | Default `Nigeria` | Discovery |
+| I | `region_or_state` | State name | Discovery |
+| J | `city` | City name | Discovery |
+| K | `location_mentioned` | Verbatim location phrase | Discovery |
+| L | `capacity_kwp` | Numeric kWp (10 to 15000 gate when present) | Discovery |
+| M | `capacity_mentioned` | Verbatim capacity phrase | Discovery |
+| N | `program_reference` | e.g. `NEP-AfDB`, `DARES`, `PBG` | Discovery |
+| O | `signal_summary` | One factual sentence (no em-dashes) | Discovery |
+| P | `source_channel` | `crawl`, `research`, `maps` | Discovery |
+| Q | `source_name` | Source label | Discovery |
+| R | `source_type` | Source category | Discovery |
+| S | `source_url` | Real public URL | Discovery |
+| T | `public_website` | Clean `https://` company domain (no socials/gov/edu) | Discovery / Website Finder |
+| U | `contact_first_name` | Literal named decision-maker first name | Discovery / Enrich |
+| V | `contact_last_name` | Literal named decision-maker last name | Discovery / Enrich |
+| W | `contact_role` | Literal title (CEO, MD, Founder, Head of Projects, etc.) | Discovery / Enrich |
+| X | `contact_linkedin_url` | Personal `linkedin.com/in/...` URL if literally found | Enrich |
+| Y | `public_email` | Lowercase public email | Discovery / Enrich |
+| Z | `email_type` | `direct`, `role` | Discovery / Enrich |
+| AA | `email_status` | `unchecked`, `unverified`, `valid`, `catch_all_risky`, `invalid`, `unknown` | Enrich / Sender |
+| AB | `email_checked_at` | ISO timestamp of QEV verification | Sender |
+| AC | `public_phone` | Strict E.164 Nigerian phone prefixed with `'` (`'+234...`) | Discovery / Enrich |
+| AD | `linkedin_url` | Company `linkedin.com/company/...` URL | Website Finder / Enrich |
+| AE | `instagram_username` | Clean `@handle` (theme links blocked) | Enrich |
+| AF | `x_username` | Clean `@handle` (theme links blocked) | Enrich |
+| AG | `quality_score` | Integer 0-100 (computed before `filter_pass`) | Discovery |
+| AH | `filter_pass` | `TRUE` / `FALSE` | Discovery |
+| AI | `review_status` | `New`, `Approved`, `Rejected`, `Hold` | Human |
+| AJ | `website_status` | `pending`, `found`, `not_found` | Discovery / Website Finder |
+| AK | `enriched_at` | ISO timestamp of last Crawl4AI enrichment (anti-starvation) | Enrich |
+| AL | `outreach_status` | `New`, `Draft ready`, `Touch 1 Sent`, `Touch 2 Sent`, `Touch 3 Sent`, `Replied`, `Bounced`, `Do Not Contact` | Draft / Sender / Human |
+| AM | `approved_to_send` | `FALSE` (default) / `TRUE` (human sign-off for Touch 1) | Human / Sender |
+| AN | `touch_count` | `0`, `1`, `2`, `3` | Sender |
+| AO | `last_sent_at` | ISO timestamp of most recent send | Sender |
+| AP | `next_followup_at` | ISO timestamp when next touch is eligible | Sender |
+| AQ | `draft_subject` | 2-5 lowercase words (no `Re:`, no hype) | Draft |
+| AR | `draft_body_text` | Plain-text Touch 1 (75-115 words) | Draft |
+| AS | `draft_followup_2` | Plain-text Day +4 virtual API bump | Draft |
+| AT | `draft_followup_3` | Plain-text Day +9 breakup | Draft |
+| AU | `twenty_company_id` | Twenty CRM Company UUID | CRM Sync |
+| AV | `twenty_person_id` | Twenty CRM Person UUID (named people only by default) | CRM Sync |
+| AW | `company_about` | One factual sentence describing company solar focus | Enrich |
+| AX | `notes` | Human notes only (automation does not append status spam) | Human |
 
-| key | default | meaning |
-|---|---|---|
-| country | Nigeria | Required geo gate. Blank = reject all geo-filtered writes |
-| region_or_state | (blank) | Optional; e.g. FCT, Lagos |
-| city | (blank) | Optional; e.g. Abuja. Requires country |
-| min_capacity_kwp | 10 | Knowledge-base floor (co-location can group under 10) |
-| max_capacity_kwp | 15000 | Knowledge-base ceiling (15 MWp) |
-| lanes | developer,asset_owner,c_and_i,installer | Allowed lanes |
-| research_max_candidates | 8 | Cap per research run |
-| require_public_email | FALSE | If TRUE, drop candidates with no public email |
-| email_verification_enabled | FALSE | Sender respects this when TRUE |
-| draft_from_name | ecoWise by Vectar | Display name for drafts |
-| draft_reply_to | support@vectar.io | Reply target for drafts |
+## Supporting Tabs
 
-## `leads` columns
+- **`sources` (`A:F`):** `source_name`, `source_url`, `source_type`, `crawl_mode` (`article` | `index`), `active`, `notes`
+- **`sources_log` (`A:G`):** `date_run`, `workflow`, `source_name`, `source_url`, `items_found`, `status`, `notes`
+- **`suppression` (`A:E`):** `entry_key`, `entry_type` (`domain` | `email`), `reason`, `added_at`, `notes`
+- **`config` (`A:C`):** `key`, `value`, `notes` (38 control keys)
 
-Legacy columns (A–P) stay for the existing crawl workflow. Columns Q–AK are
-the Twenty-ready contract. Writers should fill both where possible.
+## Twenty CRM Mapping
 
-Live sheet headers (2026-12-03): A–AH legacy + CRM staging, then
-`linkedin_url` (AI), `instagram_username` (AJ), `x_username` (AK).
-
-### Live Twenty Company map (Contabo workspace)
-
-Company object id: `35a7ce62-8a68-496d-b8c6-3db12aca156d`.
-MCP `twenty_crm` has full read/write (list, create, update, delete proven).
-
-| Sheet column | Twenty Company field | Notes |
-|---|---|---|
-| organization_name | `name` (TEXT) | Required |
-| public_website | `domainName` (LINKS) | Domain / primary URL |
-| linkedin_url | `linkedinLink` (LINKS) | Company LinkedIn |
-| x_username | MCP `xUrl` when set | Prefer full `https://x.com/...` URL |
-| country | `address.addressCountry` | ADDRESS composite |
-| region_or_state | `address.addressState` **or** custom `state` (TEXT) | Prefer custom `state` for NG states |
-| city | `address.addressCity` | |
-| capacity_kwp | `estimatedCapacityKwp` (NUMBER) | Parse number only |
-| source_url | `sourceUrl` (LINKS) | Required public source |
-| lane / developer_type | `leadSegment` (SELECT) | Map below |
-| twenty_company_id | Company `id` | Write back after create |
-| signal_summary / notes / drafts | Note on Company (`create_note`) | Do not invent CRM customs for these yet |
-| public_email / public_phone | Person record later | Company has no email/phone fields |
-| instagram_username | (sheet only for now) | No Instagram field on Company |
-| outreach_status / email_status / approved_to_send | Sheet gate until sender/CRM sync | Keep on Sheets |
-
-`leadSegment` enum values used by ecoWise (exact):
-
-| Sheet `lane` | `leadSegment` |
-|---|---|
-| developer | `SOLAR_DEVELOPERS` |
-| c_and_i / C&I | `C_I_OWNERS` |
-| asset_owner | `ASSET_OWNERS` |
-| installer | `INSTALLER` |
-
-Do **not** map ecoWise leads to `AUTOMATION_PROSPECT` (leftover from another Vectar line). Prefer deleting that option in Twenty Settings → Data model → Company → Lead Segment. Until deleted, sync workflows never write it.
-
-Social fields: capture only when literally public on the source page.
-Research and Maps writers may fill AI–AK when found; otherwise leave blank.
-
-## When Twenty CRM gets written
-
-Sheets is the working store. Twenty is empty until a human approves a row.
-
-1. Research / Maps / crawl **append** to `leads` only (`twenty_company_id` blank).
-2. Ayodele sets `review_status=Approved` on rows that pass quality review.
-3. Run inactive workflow **ecoWise CRM Sync Approved** (`nEfvYI9tLpAj1cfZ`).
-   It creates a Company in Twenty and writes back `twenty_company_id`.
-4. Draft Outreach / Sender stay separate. CRM write is **not** tied to send.
-
-Requires `config.twenty_base_url` (Contabo Twenty origin, no `/rest` suffix) and
-credential `Twenty CRM API`. MCP `twenty_crm` already has full R/W for ad-hoc checks.
-
-## Positioning for notes / drafts
-
-ecoWise is carbon credits / climate finance (digital MRV) only.
-`notes` and draft copy must never pitch equipment supply, manufacturing,
-module sales, O&M subcontracting, or solar co-development.
-
-## Filter rules (deterministic)
-
-1. If `config.country` is set, candidate country must match (case-insensitive).
-2. If `config.region_or_state` is set, region must match.
-3. If `config.city` is set, country must already be set in config; city must match.
-4. If `capacity_kwp` is parseable and outside min/max, `filter_pass=FALSE`.
-5. If capacity is unknown, keep the row but set `quality_score` lower; do not invent kWp.
-6. Missing `organization_name` or `source_url` → drop.
-
-## Quality bar before Twenty migration
-
-Do not migrate until Ayodele confirms a sample of rows are:
-
-- real organizations (not random people)
-- correct lane
-- geo inside the active filter
-- public contact fields only when literally sourced
-- useful signal for a carbon-credit conversation
+- **Company:** `name`, `domainName.primaryLinkUrl`, `address` (`addressCity`, `addressState`, `addressCountry`), `linkedinLink.primaryLinkUrl`, `estimatedCapacityKwp`, `sourceUrl.primaryLinkUrl`, `leadSegment` (`SOLAR_DEVELOPERS`, `C_I_OWNERS`, `ASSET_OWNERS`, `INSTALLER`).
+- **Person (only when named unless `crm_sync_create_placeholder_person=TRUE`):** `name` (`firstName`, `lastName`), `jobTitle`, `emails.primaryEmail`, `phones` (`primaryPhoneCallingCode: '+234'`, `primaryPhoneCountryCode: 'NG'`, `primaryPhoneNumber`), `linkedinLink.primaryLinkUrl`, `companyId`.

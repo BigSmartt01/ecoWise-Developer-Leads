@@ -1,7 +1,29 @@
 {
+  "id": "5H7pHyoUJr3mjVc1",
   "name": "ecoWise Website Finder",
   "active": false,
-  "description": "Find a plausible official website for leads that have an organization name but no public website, before Crawl4AI enrichment.",
+  "description": "Finds verified official websites for leads missing one (including social URLs stuck in public_website) via Places + Exa with anti-hijack checks, updating website_status by lead_id.",
+  "parentFolderId": "BC3nXkEZIRMIxzcx",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "luflRG7nS0XawSOE",
+    "timezone": "Africa/Lagos",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timeSavedPerExecution": 15
+  },
+  "tags": [
+    {
+      "name": "ecowise"
+    },
+    {
+      "name": "leads"
+    },
+    {
+      "name": "enrichment"
+    }
+  ],
   "nodes": [
     {
       "id": "da4a7012-4454-4c2c-aac1-b4e4e60bdeec",
@@ -28,8 +50,12 @@
         "options": {}
       },
       "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -59,8 +85,13 @@
         "options": {}
       },
       "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -75,7 +106,7 @@
         384
       ],
       "parameters": {
-        "jsCode": "// Why Code: pick leads that have an org name but no website, cap the batch, and keep a stable lead_id.\nconst cfgRows = $('Read Config').all().map(function(i){ return i.json || {}; });\nconst cfg = {};\nfor (const r of cfgRows) { const k = String(r.key || '').trim(); if (k) cfg[k] = String(r.value === undefined || r.value === null ? '' : r.value).trim(); }\n\nconst enabled = String(cfg.website_finder_enabled || 'TRUE').toUpperCase();\nif (enabled === 'FALSE') return [{ json: { _empty: true, notes: 'website_finder_enabled=FALSE' } }];\n\nconst rawCap = Number(cfg.website_finder_max_rows || 10);\nconst cap = Math.max(1, Math.min(50, isNaN(rawCap) ? 10 : rawCap));\n\nfunction hash36(s) {\n  let h = 5381;\n  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;\n  return h.toString(36);\n}\nfunction leadKey(o) {\n  return 'cr_' + hash36(String(o.organization_name || '').toLowerCase().trim() + '|' + String(o.source_url || '').trim());\n}\nfunction clean(v) { return String(v === undefined || v === null ? '' : v).trim(); }\nfunction locationOf(o) {\n  return clean(o.location_mentioned) || clean(o.city) || clean(o.region_or_state) || clean(o.country) || 'Nigeria';\n}\n\nconst leads = $('Read Leads').all().map(function(i){ return i.json || {}; });\nconst out = [];\nfor (const o of leads) {\n  const org = clean(o.organization_name);\n  if (!org) continue;\n  if (clean(o.public_website)) continue;\n  if (clean(o.review_status).toLowerCase() === 'rejected') continue;\n  const notes = clean(o.notes).toLowerCase();\n  if (notes.indexOf('website_not_found') >= 0) continue;\n  if (notes.indexOf('website_found=') >= 0) continue;\n  const lead_id = clean(o.lead_id) || leadKey(o);\n  out.push({ json: Object.assign({}, o, { lead_id: lead_id, finder_query: org + ' ' + locationOf(o) }) });\n  if (out.length >= cap) break;\n}\nif (!out.length) return [{ json: { _empty: true, notes: 'no leads need a website' } }];\nreturn out;"
+        "jsCode": "// Why Code: select leads missing a real company website (including social URLs stuck in public_website), prioritize Tier 1, and respect website_status.\nconst cfgRows = $('Read Config').all().map(i => i.json || {});\nconst cfg = {};\nfor (const r of cfgRows) {\n  const k = String(r.key || '').trim();\n  if (k && k !== 'key') cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.website_finder_enabled || 'TRUE').toUpperCase() === 'FALSE') {\n  return [{ json: { _empty: true, notes: 'website_finder_enabled=FALSE' } }];\n}\nconst cap = Math.max(1, Math.min(50, Number(cfg.website_finder_max_rows || 10)));\nconst SOCIAL_OR_DIR = /(^|\\.)(linkedin\\.com|facebook\\.com|instagram\\.com|twitter\\.com|x\\.com|youtube\\.com|google\\.[a-z.]+|business\\.site|linktr\\.ee|gov\\.ng|edu\\.ng|punchng\\.com|vanguardngr\\.com|ecofinagency\\.com|esi-africa\\.com)$/i;\n\nfunction hostOf(u) {\n  const s = String(u || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction clean(v) { return String(v ?? '').trim(); }\nfunction locOf(o) {\n  return clean(o.city) || clean(o.region_or_state) || clean(o.country) || 'Nigeria';\n}\n\nconst leads = $('Read Leads').all().map(i => i.json || {});\nconst candidates = [];\nfor (const o of leads) {\n  const org = clean(o.organization_name);\n  const lid = clean(o.lead_id);\n  if (!org || !lid) continue;\n  if (clean(o.review_status).toLowerCase() === 'rejected') continue;\n  const ws = clean(o.website_status).toLowerCase();\n  if (ws === 'not_found' || ws === 'skipped') continue;\n\n  const rawWeb = clean(o.public_website);\n  const webHost = hostOf(rawWeb);\n  const isRealSite = Boolean(webHost && !SOCIAL_OR_DIR.test(webHost));\n  if (isRealSite && ws === 'found') continue;\n  if (isRealSite && !ws) continue;\n\n  // Rescue social URL if stuck in public_website (fixes Daystar dead-letter trap).\n  let rescuedLinkedin = clean(o.linkedin_url);\n  if (!rescuedLinkedin && /linkedin\\.com\\/company\\//i.test(rawWeb)) rescuedLinkedin = rawWeb;\n\n  const priority = clean(o.account_tier) === 'Tier 1' ? 0 : 1;\n  candidates.push({\n    priority,\n    item: {\n      json: Object.assign({}, o, {\n        lead_id: lid,\n        linkedin_url: rescuedLinkedin,\n        finder_query: org + ' solar ' + locOf(o)\n      })\n    }\n  });\n}\n\ncandidates.sort((a, b) => a.priority - b.priority);\nconst picked = candidates.slice(0, cap).map(c => c.item);\nif (!picked.length) return [{ json: { _empty: true, notes: 'no leads need a website' } }];\nreturn picked;\n"
       }
     },
     {
@@ -149,55 +180,68 @@
             "date_run": "={{ $now.toISO() }}",
             "source_name": "Website Finder",
             "source_url": "finder://website",
-            "items_found": "={{ $json.items_found }}",
-            "status": "ok",
-            "notes": "={{ $json.notes }}"
+            "items_found": "={{ String($json.items_found || 0) }}",
+            "status": "={{ String($json.status || 'ok') }}",
+            "notes": "={{ String($json.notes || '') }}",
+            "workflow": "ecoWise Website Finder"
           },
           "schema": [
             {
-              "id": "date_run",
+              "canBeUsedToMatch": false,
               "displayName": "date_run",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "date_run",
+              "type": "string"
             },
             {
-              "id": "source_name",
+              "canBeUsedToMatch": false,
+              "displayName": "workflow",
+              "id": "workflow",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
               "displayName": "source_name",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_name",
+              "type": "string"
             },
             {
-              "id": "source_url",
+              "canBeUsedToMatch": false,
               "displayName": "source_url",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_url",
+              "type": "string"
             },
             {
-              "id": "items_found",
+              "canBeUsedToMatch": false,
               "displayName": "items_found",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "items_found",
+              "type": "string"
             },
             {
-              "id": "status",
+              "canBeUsedToMatch": false,
               "displayName": "status",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "status",
+              "type": "string"
             },
             {
-              "id": "notes",
+              "canBeUsedToMatch": false,
               "displayName": "notes",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "notes",
+              "type": "string"
             }
           ]
         },
         "options": {
-          "useAppend": true
+          "useAppend": true,
+          "cellFormat": "USER_ENTERED"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "executeOnce": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -259,8 +303,13 @@
           "timeout": 45000
         }
       },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "httpHeaderAuth": {
+          "id": "REDACTED",
           "name": "GooglePlaces"
         }
       }
@@ -275,7 +324,7 @@
         192
       ],
       "parameters": {
-        "jsCode": "// Why Code: accept a Places result only when its host shares a meaningful token with the org name.\nconst lead = $('Loop Finder Rows').item.json;\nconst raw = $input.first().json || {};\nconst places = Array.isArray(raw.places) ? raw.places : [];\nconst BAD_HOST = /(linkedin|facebook|instagram|twitter|x\\.com|youtube|google|wikipedia|medium\\.com|wordpress|substack|blogspot|gov\\.|punchng|vanguardngr|thisdaylive|guardian\\.ng|businessday|reuters|bloomberg|techcrunch|forbes|ecofin|energymix|esi-africa|pv-magazine|solarpowerworld|renewablesnow|enerdata|africaenergy|energycentral)/i;\nconst STOP = ['energy','solar','power','limited','ltd','group','the','and','for','project','company','nigeria','international','services','systems','technology','technologies','nig','co','plc'];\nfunction host(rawUrl) {\n  let s = String(rawUrl || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction tokens(org) {\n  return String(org || '').toLowerCase().split(/[^a-z0-9]+/).filter(function(t){ return t.length > 2 && STOP.indexOf(t) === -1; });\n}\nfunction accept(rawUrl, org) {\n  const h = host(rawUrl);\n  if (!h || BAD_HOST.test(h)) return '';\n  const toks = tokens(org);\n  if (!toks.length) return '';\n  let score = 0;\n  for (const t of toks) if (h.indexOf(t) >= 0) score++;\n  return score >= 1 ? 'https://' + h : '';\n}\nlet url = '';\nfor (const p of places) { const ok = accept(p.websiteUri, lead.organization_name); if (ok) { url = ok; break; } }\nconst existingNotes = String(lead.notes || '').trim();\nif (url) {\n  return [{ json: Object.assign({}, lead, { public_website: url, notes: [existingNotes, 'website_found=' + url].filter(Boolean).join(' | '), _needs_exa: undefined, _found_by: 'places' }) }];\n}\nreturn [{ json: Object.assign({}, lead, { _needs_exa: true }) }];"
+        "jsCode": "// Why Code: accept a Google Places website only when domain passes strict anti-hijack, non-NGO/edu, and token-agreement checks.\nconst lead = $('Loop Finder Rows').item.json || {};\nconst raw = $input.first().json || {};\nconst places = Array.isArray(raw.places) ? raw.places : [];\nlet suppRows = [];\ntry { suppRows = $('Read Suppression').all().map(i => i.json || {}); } catch (e) { suppRows = []; }\n\nconst BAD_HOST = /(^|\\.)(linkedin\\.com|facebook\\.com|instagram\\.com|twitter\\.com|x\\.com|youtube\\.com|google\\.[a-z.]+|wikipedia\\.org|medium\\.com|wordpress\\.com|substack\\.com|blogspot\\.com|business\\.site|linktr\\.ee|gov\\.ng|edu\\.ng|org\\.ng|punchng\\.com|vanguardngr\\.com|thisdaylive\\.com|guardian\\.ng|businessday\\.ng|reuters\\.com|bloomberg\\.com|forbes\\.com|ecofinagency\\.com|esi-africa\\.com|pv-magazine\\.com|renewablesnow\\.com)$/i;\nconst BAD_DOMAIN_WORDS = /(university|college|ministry|youth|charity|foundation|church|mosque|school|academy|magazine|newspaper|blog|directory|yellowpages)/i;\nconst STOP = new Set(['energy','solar','power','limited','ltd','group','the','and','for','project','company','nigeria','international','services','systems','technology','technologies','nig','co','plc','solutions','ventures','global','africa','west','green','clean','renewable','renewables','electric','electrical','electricals','engineering','industries','enterprises','consortium','jv','offshore']);\nconst WEAK_SINGLE = new Set(['empower','augustine','first','united','national','standard','future','smart','prime','royal','apex','eagle','crown','central','general','modern','alpha','omega','total','trust','capital','metro','urban','rural']);\n\nconst suppDomains = new Set(suppRows.filter(r => String(r.entry_type || '').toLowerCase() === 'domain').map(r => String(r.entry_key || '').trim().toLowerCase()));\n\nfunction hostOf(rawUrl) {\n  const s = String(rawUrl || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction isSuppressed(h) {\n  for (const d of suppDomains) if (h === d || h.endsWith('.' + d)) return true;\n  return false;\n}\nfunction tokensOf(org) {\n  return String(org || '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 2 && !STOP.has(t));\n}\nfunction accept(rawUrl, org, displayName) {\n  const h = hostOf(rawUrl);\n  if (!h || BAD_HOST.test(h) || BAD_DOMAIN_WORDS.test(h) || isSuppressed(h)) return '';\n  if (displayName && BAD_DOMAIN_WORDS.test(displayName)) return '';\n  const toks = tokensOf(org);\n  if (!toks.length) return '';\n  const rootLabel = h.split('.')[0];\n  let matched = [];\n  for (const t of toks) {\n    if (h.includes(t)) matched.push(t);\n  }\n  if (matched.length >= 2) return 'https://' + h;\n  if (matched.length === 1) {\n    const t = matched[0];\n    if (WEAK_SINGLE.has(t)) return '';\n    if (t.length >= 5 && (rootLabel.startsWith(t) || rootLabel === t || rootLabel.includes(t + 'solar') || rootLabel.includes(t + 'energy') || rootLabel.includes(t + 'power'))) {\n      return 'https://' + h;\n    }\n  }\n  return '';\n}\n\nlet url = '';\nfor (const p of places) {\n  const dName = (p.displayName && p.displayName.text) || '';\n  const ok = accept(p.websiteUri, lead.organization_name, dName);\n  if (ok) { url = ok; break; }\n}\nif (url) {\n  return [{ json: Object.assign({}, lead, { public_website: url, website_status: 'found', _needs_exa: false }) }];\n}\nreturn [{ json: Object.assign({}, lead, { _needs_exa: true }) }];\n"
       }
     },
     {
@@ -324,13 +373,18 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: $json.organization_name + ' official website Nigeria', type: 'auto', numResults: 5, contents: { text: true } }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: $json.organization_name + ' solar official website Nigeria', type: 'auto', numResults: 5, excludeDomains: ['linkedin.com','facebook.com','instagram.com','twitter.com','x.com','youtube.com','wikipedia.org','gov.ng','edu.ng','punchng.com','vanguardngr.com'], contents: { text: { maxCharacters: 800 } } }) }}",
         "options": {
           "timeout": 45000
         }
       },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "httpHeaderAuth": {
+          "id": "REDACTED",
           "name": "Exa AI APIKey"
         }
       }
@@ -345,7 +399,7 @@
         96
       ],
       "parameters": {
-        "jsCode": "// Why Code: same host/token rule for Exa results; record a miss so the row is not retried every run.\nconst lead = $('Loop Finder Rows').item.json;\nconst raw = $input.first().json || {};\nconst results = Array.isArray(raw.results) ? raw.results : [];\nconst BAD_HOST = /(linkedin|facebook|instagram|twitter|x\\.com|youtube|google|wikipedia|medium\\.com|wordpress|substack|blogspot|gov\\.|punchng|vanguardngr|thisdaylive|guardian\\.ng|businessday|reuters|bloomberg|techcrunch|forbes|ecofin|energymix|esi-africa|pv-magazine|solarpowerworld|renewablesnow|enerdata|africaenergy|energycentral)/i;\nconst STOP = ['energy','solar','power','limited','ltd','group','the','and','for','project','company','nigeria','international','services','systems','technology','technologies','nig','co','plc'];\nfunction host(rawUrl) {\n  let s = String(rawUrl || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction tokens(org) {\n  return String(org || '').toLowerCase().split(/[^a-z0-9]+/).filter(function(t){ return t.length > 2 && STOP.indexOf(t) === -1; });\n}\nfunction accept(rawUrl, org) {\n  const h = host(rawUrl);\n  if (!h || BAD_HOST.test(h)) return '';\n  const toks = tokens(org);\n  if (!toks.length) return '';\n  let score = 0;\n  for (const t of toks) if (h.indexOf(t) >= 0) score++;\n  return score >= 1 ? 'https://' + h : '';\n}\nlet url = '';\nfor (const r of results) { const ok = accept(r.url, lead.organization_name); if (ok) { url = ok; break; } }\nconst existingNotes = String(lead.notes || '').trim();\nconst note = url ? ('website_found=' + url) : 'website_not_found';\nreturn [{ json: Object.assign({}, lead, { public_website: url || '', notes: [existingNotes, note].filter(Boolean).join(' | ') }) }];"
+        "jsCode": "// Why Code: strict anti-hijack domain match for Exa fallback, requiring solar/energy context in page text when matching a single token.\nconst lead = $('Loop Finder Rows').item.json || {};\nconst raw = $input.first().json || {};\nconst results = Array.isArray(raw.results) ? raw.results : [];\nlet suppRows = [];\ntry { suppRows = $('Read Suppression').all().map(i => i.json || {}); } catch (e) { suppRows = []; }\n\nconst BAD_HOST = /(^|\\.)(linkedin\\.com|facebook\\.com|instagram\\.com|twitter\\.com|x\\.com|youtube\\.com|google\\.[a-z.]+|wikipedia\\.org|medium\\.com|wordpress\\.com|substack\\.com|blogspot\\.com|business\\.site|linktr\\.ee|gov\\.ng|edu\\.ng|org\\.ng|punchng\\.com|vanguardngr\\.com|thisdaylive\\.com|guardian\\.ng|businessday\\.ng|reuters\\.com|bloomberg\\.com|forbes\\.com|ecofinagency\\.com|esi-africa\\.com|pv-magazine\\.com|renewablesnow\\.com)$/i;\nconst BAD_DOMAIN_WORDS = /(university|college|ministry|youth|charity|foundation|church|mosque|school|academy|magazine|newspaper|blog|directory|yellowpages)/i;\nconst SOLAR_CTX = /(solar|photovoltaic|\\bpv\\b|mini-?grid|inverter|renewable energy|hybrid power|kWp|MWp|electrification)/i;\nconst STOP = new Set(['energy','solar','power','limited','ltd','group','the','and','for','project','company','nigeria','international','services','systems','technology','technologies','nig','co','plc','solutions','ventures','global','africa','west','green','clean','renewable','renewables','electric','electrical','electricals','engineering','industries','enterprises','consortium','jv','offshore']);\nconst WEAK_SINGLE = new Set(['empower','augustine','first','united','national','standard','future','smart','prime','royal','apex','eagle','crown','central','general','modern','alpha','omega','total','trust','capital','metro','urban','rural']);\n\nconst suppDomains = new Set(suppRows.filter(r => String(r.entry_type || '').toLowerCase() === 'domain').map(r => String(r.entry_key || '').trim().toLowerCase()));\n\nfunction hostOf(rawUrl) {\n  const s = String(rawUrl || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n}\nfunction isSuppressed(h) {\n  for (const d of suppDomains) if (h === d || h.endsWith('.' + d)) return true;\n  return false;\n}\nfunction tokensOf(org) {\n  return String(org || '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 2 && !STOP.has(t));\n}\nfunction accept(r, org) {\n  const h = hostOf(r.url);\n  if (!h || BAD_HOST.test(h) || BAD_DOMAIN_WORDS.test(h) || isSuppressed(h)) return '';\n  const textBlob = String(r.title || '') + ' ' + String(r.text || '');\n  if (!SOLAR_CTX.test(textBlob)) return '';\n  const toks = tokensOf(org);\n  if (!toks.length) return '';\n  const rootLabel = h.split('.')[0];\n  let matched = [];\n  for (const t of toks) if (h.includes(t)) matched.push(t);\n  if (matched.length >= 2) return 'https://' + h;\n  if (matched.length === 1) {\n    const t = matched[0];\n    if (WEAK_SINGLE.has(t)) return '';\n    if (t.length >= 5 && (rootLabel.startsWith(t) || rootLabel === t || rootLabel.includes(t))) {\n      return 'https://' + h;\n    }\n  }\n  return '';\n}\n\nlet url = '';\nfor (const r of results) {\n  const ok = accept(r, lead.organization_name);\n  if (ok) { url = ok; break; }\n}\nreturn [{\n  json: Object.assign({}, lead, {\n    public_website: url || '',\n    website_status: url ? 'found' : 'not_found'\n  })\n}];\n"
       }
     },
     {
@@ -372,23 +426,10 @@
         },
         "columns": {
           "matchingColumns": [
-            "organization_name",
-            "source_url"
+            "lead_id"
           ],
           "mappingMode": "defineBelow",
           "schema": [
-            {
-              "canBeUsedToMatch": true,
-              "displayName": "organization_name",
-              "id": "organization_name",
-              "type": "string"
-            },
-            {
-              "canBeUsedToMatch": true,
-              "displayName": "source_url",
-              "id": "source_url",
-              "type": "string"
-            },
             {
               "canBeUsedToMatch": true,
               "displayName": "lead_id",
@@ -396,32 +437,44 @@
               "type": "string"
             },
             {
-              "canBeUsedToMatch": true,
+              "canBeUsedToMatch": false,
               "displayName": "public_website",
               "id": "public_website",
               "type": "string"
             },
             {
-              "canBeUsedToMatch": true,
-              "displayName": "notes",
-              "id": "notes",
+              "canBeUsedToMatch": false,
+              "displayName": "linkedin_url",
+              "id": "linkedin_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "website_status",
+              "id": "website_status",
               "type": "string"
             }
           ],
           "value": {
-            "lead_id": "={{ $json.lead_id }}",
+            "lead_id": "={{ $('Pick Exa Website').item.json.lead_id }}",
             "notes": "={{ $json.notes }}",
             "organization_name": "={{ $json.organization_name }}",
-            "public_website": "={{ $json.public_website }}",
-            "source_url": "={{ $json.source_url }}"
+            "public_website": "={{ $('Pick Exa Website').item.json.public_website }}",
+            "source_url": "={{ $json.source_url }}",
+            "linkedin_url": "={{ $('Pick Exa Website').item.json.linkedin_url }}",
+            "website_status": "={{ $('Pick Exa Website').item.json.website_status }}"
           }
         },
         "options": {
           "cellFormat": "USER_ENTERED"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -463,23 +516,10 @@
         },
         "columns": {
           "matchingColumns": [
-            "organization_name",
-            "source_url"
+            "lead_id"
           ],
           "mappingMode": "defineBelow",
           "schema": [
-            {
-              "canBeUsedToMatch": true,
-              "displayName": "organization_name",
-              "id": "organization_name",
-              "type": "string"
-            },
-            {
-              "canBeUsedToMatch": true,
-              "displayName": "source_url",
-              "id": "source_url",
-              "type": "string"
-            },
             {
               "canBeUsedToMatch": true,
               "displayName": "lead_id",
@@ -487,32 +527,44 @@
               "type": "string"
             },
             {
-              "canBeUsedToMatch": true,
+              "canBeUsedToMatch": false,
               "displayName": "public_website",
               "id": "public_website",
               "type": "string"
             },
             {
-              "canBeUsedToMatch": true,
-              "displayName": "notes",
-              "id": "notes",
+              "canBeUsedToMatch": false,
+              "displayName": "linkedin_url",
+              "id": "linkedin_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "website_status",
+              "id": "website_status",
               "type": "string"
             }
           ],
           "value": {
-            "lead_id": "={{ $json.lead_id }}",
+            "lead_id": "={{ $('Pick Best Website Candidate').item.json.lead_id }}",
             "notes": "={{ $json.notes }}",
             "organization_name": "={{ $json.organization_name }}",
-            "public_website": "={{ $json.public_website }}",
-            "source_url": "={{ $json.source_url }}"
+            "public_website": "={{ $('Pick Best Website Candidate').item.json.public_website }}",
+            "source_url": "={{ $json.source_url }}",
+            "linkedin_url": "={{ $('Pick Best Website Candidate').item.json.linkedin_url }}",
+            "website_status": "={{ $('Pick Best Website Candidate').item.json.website_status }}"
           }
         },
         "options": {
           "cellFormat": "USER_ENTERED"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -547,53 +599,66 @@
             "source_url": "finder://website",
             "items_found": "0",
             "status": "ok_no_candidates",
-            "notes": "={{ $json.notes || \"\" }}"
+            "notes": "={{ String($json.notes || 'no leads need a website') }}",
+            "workflow": "ecoWise Website Finder"
           },
           "schema": [
             {
-              "id": "date_run",
+              "canBeUsedToMatch": false,
               "displayName": "date_run",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "date_run",
+              "type": "string"
             },
             {
-              "id": "source_name",
+              "canBeUsedToMatch": false,
+              "displayName": "workflow",
+              "id": "workflow",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
               "displayName": "source_name",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_name",
+              "type": "string"
             },
             {
-              "id": "source_url",
+              "canBeUsedToMatch": false,
               "displayName": "source_url",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_url",
+              "type": "string"
             },
             {
-              "id": "items_found",
+              "canBeUsedToMatch": false,
               "displayName": "items_found",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "items_found",
+              "type": "string"
             },
             {
-              "id": "status",
+              "canBeUsedToMatch": false,
               "displayName": "status",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "status",
+              "type": "string"
             },
             {
-              "id": "notes",
+              "canBeUsedToMatch": false,
               "displayName": "notes",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "notes",
+              "type": "string"
             }
           ]
         },
         "options": {
-          "useAppend": true
+          "useAppend": true,
+          "cellFormat": "USER_ENTERED"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "executeOnce": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -608,6 +673,63 @@
         480
       ],
       "parameters": {}
+    },
+    {
+      "id": "fa87d71b-0622-40d6-8caa-d1c63f03e3ff",
+      "name": "On Orchestrator Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "runId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "145b8f07-340b-489d-bda2-74be875071f8",
+      "name": "Read Suppression",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "operation": "read",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "suppression"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Google Sheets account"
+        }
+      }
     }
   ],
   "connections": {
@@ -616,17 +738,6 @@
         [
           {
             "node": "Read Leads",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Leads": {
-      "main": [
-        [
-          {
-            "node": "Select Leads Needing Website",
             "type": "main",
             "index": 0
           }
@@ -807,16 +918,80 @@
           }
         ]
       ]
+    },
+    "On Orchestrator Call": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Read Suppression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Suppression": {
+      "main": [
+        [
+          {
+            "node": "Select Leads Needing Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "availableInMCP": true
-  },
-  "meta": {
-    "aiBuilderAssisted": true,
-    "builderVariant": "mcp"
-  },
-  "nodeGroups": [],
-  "tags": []
+  "nodeGroups": [
+    {
+      "id": "finder_load",
+      "name": "Load & Select Leads",
+      "nodeNames": [
+        "Read Config",
+        "Read Leads",
+        "Read Suppression",
+        "Select Leads Needing Website"
+      ],
+      "description": "Reads config, leads, and suppression list, then prioritizes Tier-1 leads needing an official website."
+    },
+    {
+      "id": "finder_places",
+      "name": "Places Lookup",
+      "nodeNames": [
+        "Google Places Find Website",
+        "Pick Best Website Candidate"
+      ],
+      "description": "Searches Google Places first and evaluates domains against anti-hijack and suppression rules."
+    },
+    {
+      "id": "finder_exa",
+      "name": "Exa Fallback & Upsert",
+      "nodeNames": [
+        "Exa Website Search",
+        "Pick Exa Website",
+        "Upsert Exa Website"
+      ],
+      "description": "Falls back to Exa solar website search and writes website_status by lead_id."
+    },
+    {
+      "id": "finder_log",
+      "name": "Summarize & Log",
+      "nodeNames": [
+        "Summarize Finder Run",
+        "Log Finder Success"
+      ],
+      "description": "Counts websites resolved in this batch and logs a summary row to sources_log."
+    }
+  ]
 }

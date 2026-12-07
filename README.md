@@ -1,85 +1,21 @@
-# ecoWise Developer Leads
+# ecoWise Developer Leads (v2 Production Pipeline)
 
-Finds public Nigerian solar developer, asset owner, buyer, and installer
-signals from REA, NEP, and REAN pages. n8n on Contabo runs the loop,
-self-hosted Crawl4AI fetches each page, an extractor drafts candidate
-organizations, a Code node keeps only contact fields that appear in the page
-text, and Google Sheets stores the registry, the leads, and the run log.
+Automated B2B lead discovery, enrichment, 3-touch plain-text outreach drafting, and Twenty CRM sync for **ecoWise** by **Vectar Energy Limited** (Gold Standard PoA `GS23750`, audited by `SustainCERT`).
 
-Company is Vectar Energy Limited. Product is ecoWise. Tagline is "Unlocking
-Climate Finance".
+## Architecture (10 Live Workflows in Contabo `Leads` Folder)
 
-## What it does
+A single daily orchestrator (`ecoWise Leads - Daily Orchestrator`, 06:00 WAT) runs all 8 worker stages sequentially with `waitForSubWorkflow: true` and fault isolation, while a published `ecoWise Leads - Error Monitor` catches any unhandled failure across all 9 workflows and logs it to `ecowise_leads_observability` + `sources_log`.
 
-1. `Run Lead Scan` starts a manual run and also sets `Twenty Config`.
-2. `Read Sources` loads the `sources` tab. `Build Active Source List` keeps
-   rows with `active=TRUE` and an `http(s)` `source_url`.
-3. `Loop Sources` walks that list one page at a time.
-4. `Crawl4AI Fetch` posts the URL to local Crawl4AI. `Flatten Crawl Result`
-   keeps page text or a crawl failure.
-5. When the page is usable, `Extract Developer Signals` drafts named
-   organizations. `Validate & Build Candidate Rows` drops empty names and
-   blanks any email, phone, or website that is not literally in the page text.
-6. Real candidates append to `leads`. Empty or failed pages append one row to
-   `sources_log`. The loop then continues.
-7. `Create Company (Twenty)` runs only when `twentyBaseUrl` is set. It is
-   empty on the live canvas, so CRM writes are off.
+1. **Discovery (`xc2ywAuGsGgiPy0n`, `zmb74Y2JZ0hVQwMI`, `AINonShEKSPMZHJl`):** Curated Crawl4AI with SHA-256 Data Table content-hash caching (`ecowise_leads_source_hashes`), rotating Exa semantic search, and gated Google Places (`maps_enabled=FALSE` by default). Structured ICP classification via free `GeminiFreeTier` (`models/gemini-3.1-flash-lite-preview`).
+2. **Enrichment (`5H7pHyoUJr3mjVc1`, `3KYjBPAVPY5pvQ3f`):** Official domain resolution (anti-hijack / anti-gov / anti-edu guardrails + social rescue) followed by multi-page Crawl4AI scraping (`/`, `/contact`, `/about`, `/team`), strict E.164 Nigerian phone normalization, WordPress/theme social filtering, Gemini decision-maker extraction, and `enriched_at` anti-starvation cooldown (`30` days).
+3. **Outreach Drafting (`lZO2wvNWYDfYmglg`):** Plain-text 3-touch sequence (`draft_subject`, `draft_body_text`, `draft_followup_2`, `draft_followup_3`) with accurate Segment A/B/C routing, GS23750 / SustainCERT economics, and deterministic anti-dash / anti-cliche scrubbing.
+4. **CRM Sync (`nEfvYI9tLpAj1cfZ`):** Idempotent Find-or-Create for Companies and named People in Twenty CRM (`crm_sync_create_placeholder_person=FALSE`).
+5. **Gated Sender (`QYQXdFKp4X1vGOyL`):** Plain-text 3-touch sender gated by `config.sender_enabled=FALSE`, QuickEmailVerification, auto-suppression (`ecowise_leads_suppression`), `allow_role_inbox_send=FALSE`, and `send_daily_cap=15`.
 
-## Live system
+## Key Documentation
 
-Four workflows in the Contabo Leads folder, all inactive. Onboarding is a
-separate Drive folder and is out of scope for this repo.
-
-| Workflow | ID | Purpose |
-|---|---|---|
-| ecoWise Developer Leads | `xc2ywAuGsGgiPy0n` | Crawl curated `sources` |
-| ecoWise Lead Research | `1YyoJS2FAwcjM8wT` | Perplexity research → Sheets |
-| ecoWise Draft Outreach | `lZO2wvNWYDfYmglg` | Personalized drafts only |
-| ecoWise Outreach Sender | `GEYU2oVoV0yIO3fZ` | Send approved rows only |
-
-Sheets is the working store (`config` + `leads` + `sources` + `sources_log`).
-Twenty migration waits until lead quality is accepted.
-
-Live version pulled on 2026-12-02: `f8eb037b-5af0-4e5d-aa6b-ff83e2e09f8d`.
-n8n folder `ecoWise Developer Automation` (`BC3nXkEZIRMIxzcx`).
-
-The canvas is the runtime source of truth. `workflows/` is a review snapshot
-pulled from that canvas. Do not import the JSON back over live unless Ayodele
-asks.
-
-Read `docs/live_state.md` before editing.
-
-## Project files
-
-- `AGENTS.md` — conventions and hard constraints
-- `claude.md` — working log
-- `grok.md` — short implementer status
-- `prompt.txt` — standing inbox
-- `docs/changelog.md` — dated record
-- `docs/live_state.md` — sheet, sources, and canvas facts
-- `docs/workflow_architecture.md` — the live graph
-- `docs/node_groups.md` — groups to re-apply after an approved re-import
-- `docs/improvements.md` — open gaps
-- `workflows/ecoWise Developer Leads.json` — sanitized live snapshot
-- `scripts/snapshot_live.js` — refreshes that snapshot from a details dump
-
-This repo does not use the four-agent `.claude/` pipeline. One agent works
-the phase, then the snapshot is committed.
-
-## Working safely
-
-1. Pull live and compare it with `workflows/` before editing.
-2. Keep the workflow inactive unless launch approval is explicit.
-3. Before a test run, note the `leads` and `sources_log` row counts so test
-   rows can be removed afterwards. Never wipe a tab.
-4. Run the smallest representative test: one source, bounded wait. If the run
-   is slow, report the execution ID and stop.
-5. Snapshot live into `workflows/` before ending a session that changed the
-   canvas.
-
-## Repository hygiene
-
-- Do not commit credential secrets, private contact data, execution payloads,
-  or raw page dumps.
-- The Sheet ID and Drive folder ID stay in `AGENTS.md` because sessions need
-  them. Credential IDs are stripped from the snapshot.
+- [live_state.md](docs/live_state.md): Live workflow IDs, Data Table IDs, verified execution IDs, and pre-go-live steps.
+- [data_contract.md](docs/data_contract.md): Clean 50-column `leads` schema (`A:AX`), supporting tabs, and Twenty CRM mapping.
+- [config_reference.md](docs/config_reference.md): All 38 runtime config keys and kill switches.
+- [changelog.md](docs/changelog.md): Release history and v2 production overhaul notes.
+- [workflows/README.md](workflows/README.md): Redacted workflow snapshots and extracted Code nodes.

@@ -1,97 +1,92 @@
-// Why Code: pick leads that have a real company website and are missing public contact fields;
-// expand that site into contact/about crawl targets. Rows with no own website are skipped,
-// because crawling a press/government source page yields the publisher's email, not the lead's.
-// NOTE: n8n's Code sandbox has no global URL class, so parsing is done with plain strings.
-const cfgRows = $('Read Config').all().map(i => i.json);
+// Workflow: ecoWise Crawl4AI Enrich (3KYjBPAVPY5pvQ3f)
+// Node: Select Leads Needing Enrichment
+
+const cfgRows = $('Read Config').all().map(r => r.json);
 const cfg = {};
-for (const r of cfgRows) {
-  const k = String(r.key || '').trim();
-  if (!k || k === 'key') continue;
-  cfg[k] = String(r.value ?? '').trim();
+for (const r of cfgRows) { if (r.key) cfg[String(r.key).trim()] = String(r.value ?? '').trim(); }
+if (String(cfg.enrich_enabled || 'true').toLowerCase() !== 'true') {
+  return [{ json: { _has_candidates: false, notes: 'enrich_enabled=FALSE' } }];
 }
-if (String(cfg.enrich_enabled || 'TRUE').toUpperCase() === 'FALSE') {
-  return [{ json: { _empty: true, notes: 'enrich_enabled=FALSE' } }];
-}
-const maxRows = Math.max(1, Math.min(25, Number(cfg.enrich_max_rows || 10)));
+const maxRows = Math.max(1, Number(cfg.enrich_max_rows || 8));
+const recheckDays = Math.max(1, Number(cfg.enrich_recheck_days || 30));
+const cutoffMs = Date.now() - recheckDays * 86400 * 1000;
 
-function splitUrl(raw) {
-  let s = String(raw || '').trim();
-  if (!s) return null;
-  s = s.replace(/^https?:\/\//i, '');
-  const m = s.match(/^([^\/?#]+)([^?#]*)/);
-  if (!m) return null;
-  const host = String(m[1] || '').toLowerCase().replace(/^www\./, '').replace(/:\d+$/, '');
-  if (!host || host.indexOf('.') < 0) return null;
-  const path = String(m[2] || '').replace(/\/$/, '');
-  return { host, origin: 'https://' + host, path };
+const supRows = $('Read Suppression').all().map(r => r.json).filter(r => r && r.entry_key);
+const supDomains = new Set();
+for (const s of supRows) {
+  if (String(s.entry_type || '').toLowerCase() !== 'email') supDomains.add(String(s.entry_key).trim().toLowerCase().replace(/^www\./, ''));
 }
-function normalizeSite(raw) {
-  const o = splitUrl(raw);
-  return o ? (o.origin + o.path) : '';
-}
-function hostOf(raw) {
-  const o = splitUrl(raw);
-  return o ? o.host : '';
-}
-function absUrl(base, path) {
-  const o = splitUrl(base);
-  return o ? (o.origin + path) : '';
-}
+const hostOf = u => {
+  const s = String(u || '').trim().replace(/^https?:\/\//i, '');
+  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\./, '').replace(/:\d+$/, '');
+  return h.indexOf('.') < 0 ? '' : h;
+};
+const originOf = u => {
+  const m = String(u || '').trim().match(/^(https?:\/\/[^/?#]+)/i);
+  return m ? m[1].replace(/\/+$/, '') : '';
+};
+const isSup = h => { for (const d of supDomains) { if (h === d || h.endsWith('.' + d)) return true; } return false; };
 
-// A lead's "website" must be its own domain. Social, directory, government and press hosts are not crawl targets.
-const BAD_HOST = /(^|\.)(linkedin\.com|facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|google\.[a-z.]+|gov\.[a-z.]+|vanguardngr\.com|africaoutlookmag\.com|gogla\.org|globalsolarcouncil\.org)$/i;
+const leads = $('Read Leads').all().map(r => r.json).filter(r => r && r.lead_id && r.organization_name);
+const candidates = [];
 
-function leadKey(org, site) {
-  let h = 0;
-  const s = String(org || '').toLowerCase() + '|' + String(site || '').toLowerCase();
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return 'lead_' + h.toString(36);
-}
+for (const r of leads) {
+  if (String(r.review_status || '').toLowerCase() === 'rejected') continue;
+  const web = String(r.public_website || '').trim();
+  if (!web || !/^https?:\/\//i.test(web)) continue;
+  const h = hostOf(web);
+  if (!h || isSup(h) || /(linkedin|facebook|instagram|twitter|x|youtube)\.com$/i.test(h)) continue;
 
-const out = [];
-for (const r of $input.all().map(i => i.json)) {
-  const org = String(r.organization_name || '').trim();
-  if (!org) continue;
-  const website = String(r.public_website || '').trim();
-  const site = normalizeSite(website);
-  if (!site) continue;
-  const host = hostOf(site);
-  if (!host || BAD_HOST.test(host)) continue;
-
-  const email = String(r.public_email || '').trim();
-  const phone = String(r.public_phone || '').trim();
-  const linkedin = String(r.linkedin_url || '').trim();
-  const ig = String(r.instagram_username || '').trim();
-  const x = String(r.x_username || '').trim();
-  const missing = !email || !phone || !linkedin || !ig || !x;
-  if (!missing) continue;
-
-  const urls = [];
-  const push = (u) => {
-    const s = String(u || '').trim();
-    if (s && urls.indexOf(s) === -1) urls.push(s);
-  };
-  push(site);
-  for (const path of ['/contact', '/contact-us', '/contactus', '/about', '/about-us', '/company', '/team', '/en/contact']) {
-    push(absUrl(site, path));
+  const enrichedAt = String(r.enriched_at || '').trim();
+  if (enrichedAt) {
+    const t = Date.parse(enrichedAt);
+    if (!isNaN(t) && t > cutoffMs) continue;
   }
 
-  out.push({
+  const missingEmail = !String(r.public_email || '').trim();
+  const missingPerson = !String(r.contact_first_name || '').trim();
+  const missingAbout = !String(r.company_about || '').trim();
+  if (!missingEmail && !missingPerson && !missingAbout && enrichedAt) continue;
+
+  const origin = originOf(web) || ('https://' + h);
+  const urls = Array.from(new Set([
+    web.replace(/\/+$/, ''),
+    origin + '/contact',
+    origin + '/about',
+    origin + '/team'
+  ]));
+
+  const tierRank = String(r.account_tier || '').includes('1') ? 3 : (String(r.account_tier || '').includes('2') ? 2 : 1);
+  const priority = tierRank * 100 + (missingEmail ? 40 : 0) + (missingPerson ? 25 : 0) + Number(r.quality_score || 0);
+
+  candidates.push({
+    priority,
     json: {
-      ...r,
-      lead_id: String(r.lead_id || '').trim() || leadKey(org, site),
-      enrich_urls: urls.slice(0, 8),
-      enrich_site: site,
-      _needs_email: !email,
-      _needs_phone: !phone,
-      _needs_website: !website,
-      _needs_linkedin: !linkedin,
-      _needs_instagram: !ig,
-      _needs_x: !x
+      _has_candidates: true,
+      lead_id: r.lead_id,
+      organization_name: r.organization_name,
+      public_website: web,
+      website_host: h,
+      enrich_urls: urls,
+      contact_first_name: String(r.contact_first_name || '').trim(),
+      contact_last_name: String(r.contact_last_name || '').trim(),
+      contact_role: String(r.contact_role || '').trim(),
+      contact_linkedin_url: String(r.contact_linkedin_url || '').trim(),
+      public_email: String(r.public_email || '').trim().toLowerCase(),
+      email_type: String(r.email_type || '').trim(),
+      email_status: String(r.email_status || '').trim(),
+      public_phone: String(r.public_phone || '').trim(),
+      linkedin_url: String(r.linkedin_url || '').trim(),
+      instagram_username: String(r.instagram_username || '').trim(),
+      x_username: String(r.x_username || '').trim(),
+      company_about: String(r.company_about || '').trim()
     }
   });
 }
-if (!out.length) {
-  return [{ json: { _empty: true, notes: 'No leads with an enrichable company website need enrichment' } }];
+
+candidates.sort((a, b) => b.priority - a.priority);
+const picked = candidates.slice(0, maxRows).map(c => ({ json: c.json }));
+if (!picked.length) {
+  return [{ json: { _has_candidates: false, notes: 'all_leads_enriched_within_' + recheckDays + 'd_or_missing_website' } }];
 }
-return out.slice(0, maxRows);
+return picked;

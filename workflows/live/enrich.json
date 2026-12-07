@@ -1,7 +1,28 @@
 {
+  "id": "3KYjBPAVPY5pvQ3f",
   "name": "ecoWise Crawl4AI Enrich",
   "active": false,
-  "description": "Deep-crawl website/contact/social for leads missing email, phone, website, or social. Fills blanks only.",
+  "description": "Crawls lead websites (/contact, /about, /team) via Crawl4AI, extracts verified emails, E.164 phones, socials, and decision makers via Gemini, and stamps enriched_at.",
+  "parentFolderId": "BC3nXkEZIRMIxzcx",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "luflRG7nS0XawSOE",
+    "timezone": "Africa/Lagos",
+    "timeSavedPerExecution": 25,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": [
+    {
+      "name": "ecowise"
+    },
+    {
+      "name": "leads"
+    },
+    {
+      "name": "enrichment"
+    }
+  ],
   "nodes": [
     {
       "id": "51a4522f-e36c-4e68-9540-e3b7c4f76b9a",
@@ -39,8 +60,13 @@
         "options": {}
       },
       "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -70,8 +96,13 @@
         "options": {}
       },
       "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -86,7 +117,7 @@
         288
       ],
       "parameters": {
-        "jsCode": "// Why Code: pick leads that have a real company website and are missing public contact fields;\n// expand that site into contact/about crawl targets. Rows with no own website are skipped,\n// because crawling a press/government source page yields the publisher's email, not the lead's.\n// NOTE: n8n's Code sandbox has no global URL class, so parsing is done with plain strings.\nconst cfgRows = $('Read Config').all().map(i => i.json);\nconst cfg = {};\nfor (const r of cfgRows) {\n  const k = String(r.key || '').trim();\n  if (!k || k === 'key') continue;\n  cfg[k] = String(r.value ?? '').trim();\n}\nif (String(cfg.enrich_enabled || 'TRUE').toUpperCase() === 'FALSE') {\n  return [{ json: { _empty: true, notes: 'enrich_enabled=FALSE' } }];\n}\nconst maxRows = Math.max(1, Math.min(25, Number(cfg.enrich_max_rows || 10)));\n\nfunction splitUrl(raw) {\n  let s = String(raw || '').trim();\n  if (!s) return null;\n  s = s.replace(/^https?:\\/\\//i, '');\n  const m = s.match(/^([^\\/?#]+)([^?#]*)/);\n  if (!m) return null;\n  const host = String(m[1] || '').toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  if (!host || host.indexOf('.') < 0) return null;\n  const path = String(m[2] || '').replace(/\\/$/, '');\n  return { host, origin: 'https://' + host, path };\n}\nfunction normalizeSite(raw) {\n  const o = splitUrl(raw);\n  return o ? (o.origin + o.path) : '';\n}\nfunction hostOf(raw) {\n  const o = splitUrl(raw);\n  return o ? o.host : '';\n}\nfunction absUrl(base, path) {\n  const o = splitUrl(base);\n  return o ? (o.origin + path) : '';\n}\n\n// A lead's \"website\" must be its own domain. Social, directory, government and press hosts are not crawl targets.\nconst BAD_HOST = /(^|\\.)(linkedin\\.com|facebook\\.com|instagram\\.com|twitter\\.com|x\\.com|youtube\\.com|google\\.[a-z.]+|gov\\.[a-z.]+|vanguardngr\\.com|africaoutlookmag\\.com|gogla\\.org|globalsolarcouncil\\.org)$/i;\n\nfunction leadKey(org, site) {\n  let h = 0;\n  const s = String(org || '').toLowerCase() + '|' + String(site || '').toLowerCase();\n  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;\n  return 'lead_' + h.toString(36);\n}\n\nconst out = [];\nfor (const r of $input.all().map(i => i.json)) {\n  const org = String(r.organization_name || '').trim();\n  if (!org) continue;\n  const website = String(r.public_website || '').trim();\n  const site = normalizeSite(website);\n  if (!site) continue;\n  const host = hostOf(site);\n  if (!host || BAD_HOST.test(host)) continue;\n\n  const email = String(r.public_email || '').trim();\n  const phone = String(r.public_phone || '').trim();\n  const linkedin = String(r.linkedin_url || '').trim();\n  const ig = String(r.instagram_username || '').trim();\n  const x = String(r.x_username || '').trim();\n  const missing = !email || !phone || !linkedin || !ig || !x;\n  if (!missing) continue;\n\n  const urls = [];\n  const push = (u) => {\n    const s = String(u || '').trim();\n    if (s && urls.indexOf(s) === -1) urls.push(s);\n  };\n  push(site);\n  for (const path of ['/contact', '/contact-us', '/contactus', '/about', '/about-us', '/company', '/team', '/en/contact']) {\n    push(absUrl(site, path));\n  }\n\n  out.push({\n    json: {\n      ...r,\n      lead_id: String(r.lead_id || '').trim() || leadKey(org, site),\n      enrich_urls: urls.slice(0, 8),\n      enrich_site: site,\n      _needs_email: !email,\n      _needs_phone: !phone,\n      _needs_website: !website,\n      _needs_linkedin: !linkedin,\n      _needs_instagram: !ig,\n      _needs_x: !x\n    }\n  });\n}\nif (!out.length) {\n  return [{ json: { _empty: true, notes: 'No leads with an enrichable company website need enrichment' } }];\n}\nreturn out.slice(0, maxRows);\n"
+        "jsCode": "const cfgRows = $('Read Config').all().map(r => r.json);\nconst cfg = {};\nfor (const r of cfgRows) { if (r.key) cfg[String(r.key).trim()] = String(r.value ?? '').trim(); }\nif (String(cfg.enrich_enabled || 'true').toLowerCase() !== 'true') {\n  return [{ json: { _has_candidates: false, notes: 'enrich_enabled=FALSE' } }];\n}\nconst maxRows = Math.max(1, Number(cfg.enrich_max_rows || 8));\nconst recheckDays = Math.max(1, Number(cfg.enrich_recheck_days || 30));\nconst cutoffMs = Date.now() - recheckDays * 86400 * 1000;\n\nconst supRows = $('Read Suppression').all().map(r => r.json).filter(r => r && r.entry_key);\nconst supDomains = new Set();\nfor (const s of supRows) {\n  if (String(s.entry_type || '').toLowerCase() !== 'email') supDomains.add(String(s.entry_key).trim().toLowerCase().replace(/^www\\./, ''));\n}\nconst hostOf = u => {\n  const s = String(u || '').trim().replace(/^https?:\\/\\//i, '');\n  const h = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return h.indexOf('.') < 0 ? '' : h;\n};\nconst originOf = u => {\n  const m = String(u || '').trim().match(/^(https?:\\/\\/[^/?#]+)/i);\n  return m ? m[1].replace(/\\/+$/, '') : '';\n};\nconst isSup = h => { for (const d of supDomains) { if (h === d || h.endsWith('.' + d)) return true; } return false; };\n\nconst leads = $('Read Leads').all().map(r => r.json).filter(r => r && r.lead_id && r.organization_name);\nconst candidates = [];\n\nfor (const r of leads) {\n  if (String(r.review_status || '').toLowerCase() === 'rejected') continue;\n  const web = String(r.public_website || '').trim();\n  if (!web || !/^https?:\\/\\//i.test(web)) continue;\n  const h = hostOf(web);\n  if (!h || isSup(h) || /(linkedin|facebook|instagram|twitter|x|youtube)\\.com$/i.test(h)) continue;\n\n  const enrichedAt = String(r.enriched_at || '').trim();\n  if (enrichedAt) {\n    const t = Date.parse(enrichedAt);\n    if (!isNaN(t) && t > cutoffMs) continue;\n  }\n\n  const missingEmail = !String(r.public_email || '').trim();\n  const missingPerson = !String(r.contact_first_name || '').trim();\n  const missingAbout = !String(r.company_about || '').trim();\n  if (!missingEmail && !missingPerson && !missingAbout && enrichedAt) continue;\n\n  const origin = originOf(web) || ('https://' + h);\n  const urls = Array.from(new Set([\n    web.replace(/\\/+$/, ''),\n    origin + '/contact',\n    origin + '/about',\n    origin + '/team'\n  ]));\n\n  const tierRank = String(r.account_tier || '').includes('1') ? 3 : (String(r.account_tier || '').includes('2') ? 2 : 1);\n  const priority = tierRank * 100 + (missingEmail ? 40 : 0) + (missingPerson ? 25 : 0) + Number(r.quality_score || 0);\n\n  candidates.push({\n    priority,\n    json: {\n      _has_candidates: true,\n      lead_id: r.lead_id,\n      organization_name: r.organization_name,\n      public_website: web,\n      website_host: h,\n      enrich_urls: urls,\n      contact_first_name: String(r.contact_first_name || '').trim(),\n      contact_last_name: String(r.contact_last_name || '').trim(),\n      contact_role: String(r.contact_role || '').trim(),\n      contact_linkedin_url: String(r.contact_linkedin_url || '').trim(),\n      public_email: String(r.public_email || '').trim().toLowerCase(),\n      email_type: String(r.email_type || '').trim(),\n      email_status: String(r.email_status || '').trim(),\n      public_phone: String(r.public_phone || '').trim(),\n      linkedin_url: String(r.linkedin_url || '').trim(),\n      instagram_username: String(r.instagram_username || '').trim(),\n      x_username: String(r.x_username || '').trim(),\n      company_about: String(r.company_about || '').trim()\n    }\n  });\n}\n\ncandidates.sort((a, b) => b.priority - a.priority);\nconst picked = candidates.slice(0, maxRows).map(c => ({ json: c.json }));\nif (!picked.length) {\n  return [{ json: { _has_candidates: false, notes: 'all_leads_enriched_within_' + recheckDays + 'd_or_missing_website' } }];\n}\nreturn picked;"
       },
       "notes": "Why Code: pick rows missing email/social/website that have a crawlable URL; build deep URL list."
     },
@@ -104,22 +135,24 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose",
+            "typeValidation": "strict",
             "version": 2
           },
           "combinator": "and",
           "conditions": [
             {
-              "id": "has-org",
-              "leftValue": "={{ $json.organization_name }}",
+              "id": "has-enr",
+              "leftValue": "={{ $json._has_candidates }}",
               "operator": {
-                "type": "string",
-                "operation": "notEmpty"
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
               },
               "rightValue": ""
             }
           ]
-        }
+        },
+        "options": {}
       }
     },
     {
@@ -168,11 +201,12 @@
       },
       "notes": "Why HTTP: Contabo Crawl4AI deep scrape of site + contact + social URLs for missing fields.",
       "retryOnFail": true,
-      "maxTries": 2,
+      "maxTries": 3,
       "waitBetweenTries": 3000,
       "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
+          "id": "REDACTED",
           "name": "Crawl4AI Local"
         }
       }
@@ -187,7 +221,7 @@
         192
       ],
       "parameters": {
-        "jsCode": "// Why Code: parse Crawl4AI results into public contact fields; never overwrite non-empty sheet values.\nconst lead = $('Loop Enrich Rows').item.json;\nconst results = $input.all();\nconst CHALLENGE_RE = /(just a moment\\.\\.\\.|performing security verification|enable javascript and cookies to continue|cf-browser-verification|attention required!? \\| cloudflare|ddos-guard|bot protection|access denied|403 forbidden|request blocked)/i;\nconst EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/g;\nconst BAD_EMAIL = /(example\\.com|domain\\.com|email\\.com|sentry\\.io|wixpress\\.com|cloudflare|schema\\.org|github\\.com|googleapis|w3\\.org|\\.png$|\\.jpg$|\\.jpeg$|\\.gif$|\\.webp$)/i;\nconst PHONE_RE = /(?:\\+?234|0)[\\s-.]?(?:\\d[\\s-.]?){8,12}\\d/g;\nconst LI_RE = /https?:\\/\\/(?:[a-z]+\\.)?linkedin\\.com\\/(?:company|in)\\/[a-zA-Z0-9\\-_%]+/gi;\nconst IG_RE = /https?:\\/\\/(?:www\\.)?instagram\\.com\\/([A-Za-z0-9._]{2,30})/gi;\nconst X_RE = /https?:\\/\\/(?:www\\.)?(?:twitter|x)\\.com\\/([A-Za-z0-9_]{2,30})/gi;\nconst SOCIAL_HOST = /(^|\\.)(linkedin\\.com|facebook\\.com|instagram\\.com|twitter\\.com|x\\.com|youtube\\.com|google\\.[a-z.]+|gstatic\\.com|wixpress\\.com|sentry\\.io|schema\\.org|w3\\.org)$/i;\nconst ROLE_EMAIL = /^(info|contact|hello|sales|enquiries|enquiry|admin|support|office|projects|business|connect)@/i;\n\nlet pages = [];\nfor (const it of results) {\n  const j = it.json || {};\n  if (Array.isArray(j.results)) pages = pages.concat(j.results);\n  else if (j.markdown || j.html || j.cleaned_html || j.fit_html) pages.push(j);\n}\nfunction pageUrl(p) {\n  return String(p.url || (p.metadata && (p.metadata.url || p.metadata.sourceURL)) || '').trim();\n}\n\nlet textBlob = '';\nconst pageNotes = [];\nconst pageObjs = [];\nfor (const p of pages) {\n  let md = '';\n  let raw = '';\n  const mdObj = p.markdown;\n  if (mdObj && typeof mdObj === 'object') {\n    md = mdObj.fit_markdown || mdObj.raw_markdown || mdObj.markdown_with_citations || '';\n    raw = mdObj.raw_markdown || md;\n  } else if (typeof mdObj === 'string') {\n    md = mdObj;\n    raw = mdObj;\n  }\n  if (!md) md = typeof p.extracted_content === 'string' ? p.extracted_content : (p.text || p.cleaned_html || '');\n  if (!raw) raw = md;\n  md = String(md || '').trim();\n  raw = String(raw || '').trim();\n  if (!md) continue;\n  if (CHALLENGE_RE.test(md.slice(0, 800))) { pageNotes.push('challenged'); continue; }\n  const clipped = md.slice(0, 12000);\n  textBlob += '\\n' + clipped;\n  pageObjs.push({ url: pageUrl(p), md: clipped, raw: raw.slice(0, 12000) });\n}\n\nfunction hostOf(raw) {\n  // n8n's Code sandbox has no global URL class.\n  let s = String(raw || '').trim().replace(/^https?:\\/\\//i, '');\n  const host = s.split('/')[0].split('?')[0].split('#')[0].toLowerCase().replace(/^www\\./, '').replace(/:\\d+$/, '');\n  return host.indexOf('.') < 0 ? '' : host;\n}\nfunction emailHost(e) { return String(e || '').split('@')[1] || ''; }\n\nconst foundEmails = [];\nfor (const m of (textBlob.match(EMAIL_RE) || [])) {\n  const e = m.toLowerCase().replace(/^[._-]+/, '').replace(/[.,;:_-]+$/, '');\n  if (BAD_EMAIL.test(e)) continue;\n  if (SOCIAL_HOST.test(emailHost(e))) continue;\n  if (foundEmails.indexOf(e) === -1) foundEmails.push(e);\n}\n\n// Prefer an address on the lead's own domain, then role mailboxes (info@/sales@...), then anything found.\nconst siteHost = hostOf(lead.enrich_site || lead.public_website);\nconst sameDomain = foundEmails.filter(e => {\n  const h = emailHost(e);\n  return siteHost && (h === siteHost || h.endsWith('.' + siteHost));\n});\nconst pool = (sameDomain.length ? sameDomain : foundEmails).slice();\npool.sort((a, b) => ((ROLE_EMAIL.test(b) ? 1 : 0) - (ROLE_EMAIL.test(a) ? 1 : 0)));\n\nconst foundPhones = [];\nfor (const m of (textBlob.match(PHONE_RE) || [])) {\n  let p = m.replace(/[^\\d+]/g, '');\n  if (p.startsWith('234') && !p.startsWith('+')) p = '+' + p;\n  if (p.length < 10) continue;\n  if (foundPhones.indexOf(p) === -1) foundPhones.push(p);\n}\nconst foundLi = [];\nfor (const m of (textBlob.match(LI_RE) || [])) {\n  const u = m.split('?')[0].replace(/\\/$/, '');\n  if (foundLi.indexOf(u) === -1) foundLi.push(u);\n}\nconst foundIg = [];\nfor (const m of textBlob.matchAll(IG_RE)) {\n  const handle = String(m[1] || '').replace(/^@/, '').replace(/[._]+$/, '');\n  if (!handle || /instagram|http|explore|p\\//i.test(handle)) continue;\n  if (foundIg.indexOf(handle) === -1) foundIg.push(handle);\n}\nconst foundX = [];\nfor (const m of textBlob.matchAll(X_RE)) {\n  const handle = String(m[1] || '').replace(/^@/, '');\n  if (!handle || /^(intent|share|home|explore|i|search|hashtag)$/i.test(handle)) continue;\n  if (foundX.indexOf(handle) === -1) foundX.push(handle);\n}\n\n// Fix 3: capture a short company description and a physical address line when the crawled pages show them.\nfunction cleanText(s) {\n  return String(s || '')\n    .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ')\n    .replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g, '$1')\n    .replace(/\\]\\([^)]*\\)/g, ' ')\n    .replace(/^#+\\s*/gm, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\nconst ORG_STOP = ['limited','ltd','plc','group','nigeria','nig','international','company','co','the','and','for'];\nconst orgTokens = String(lead.organization_name || '').toLowerCase().split(/[^a-z0-9]+/).filter(function(t){ return t.length > 2 && ORG_STOP.indexOf(t) === -1; });\nfunction goodSentence(s) {\n  s = String(s || '').trim();\n  if (s.length < 40) return '';\n  if (s.split(/\\s+/).length < 8) return '';\n  if (/[\"“”]/.test(s)) return '';\n  if (/\\]\\(|https?:|!\\[/.test(s)) return '';\n  if (/@|\\+?\\d[\\d\\s-]{7,}/.test(s)) return '';\n  if ((s.match(/\\d+/g) || []).length >= 3) return '';\n  if (/^(explore|home|about us|contact|menu|view our|learn more|read more|our services)\\b/i.test(s)) return '';\n  if (/\\b(home|about us|contact us|view our|learn more|read more|our services|privacy|terms)\\b/i.test(s) && s.split(/\\s+/).length < 40) return '';\n  if (s.length > 220) {\n    let cut = s.slice(0, 217);\n    const sp = cut.lastIndexOf(' ');\n    if (sp > 120) cut = cut.slice(0, sp);\n    s = cut.replace(/[\\s,;.-]+$/, '') + '...';\n  }\n  const letters = (s.match(/[A-Za-z]/g) || []).length;\n  if (letters < s.length * 0.6) return '';\n  return s;\n}\nfunction firstGoodSentence(md) {\n  const parts = cleanText(md).split(/(?<=[.!?])\\s+/).map(function(x){ return String(x || '').trim(); });\n  const strong = /(founded|established|is a|are a|we are|we provide|we deliver|speciali[sz]es|has grown|leading provider|leading (solar|renewable|energy))/i;\n  const ranked = [];\n  for (let i = 0; i < parts.length; i++) {\n    const p = parts[i];\n    const s = goodSentence(p);\n    if (!s) continue;\n    const low = p.toLowerCase();\n    let score = 0;\n    for (const t of orgTokens) if (low.indexOf(t) >= 0) score += 2;\n    if (strong.test(p)) score += 1;\n    ranked.push({ s: s, score: score, i: i });\n  }\n  ranked.sort(function(a, b){ return (b.score - a.score) || (a.i - b.i); });\n  return ranked.length ? ranked[0].s : '';\n}\nconst NG_STATES_RE = /(Abia|Adamawa|Akwa Ibom|Anambra|Bauchi|Bayelsa|Benue|Borno|Cross River|Delta|Ebonyi|Edo|Ekiti|Enugu|FCT|Gombe|Imo|Jigawa|Kaduna|Kano|Katsina|Kebbi|Kogi|Kwara|Lagos|Nasarawa|Niger|Ogun|Ondo|Osun|Oyo|Plateau|Rivers|Sokoto|Taraba|Yobe|Zamfara|Abuja)/i;\nconst ADDR_KW = /\\b(street|road|rd|plaza|estate|close|avenue|crescent|complex|block|suite|floor|box)\\b/i;\nfunction addressLine(md) {\n  const lines = String(md || '').split(/[\\n\\r]+/).map(function(raw){\n    return String(raw || '')\n      .replace(/^[#>*\\-\\s]+/, '')\n      .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ')\n      .replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g, '$1')\n      .replace(/\\s+/g, ' ')\n      .trim();\n  });\n  for (let i = 0; i < lines.length; i++) {\n    const cands = [lines[i], (lines[i] + ' ' + (lines[i + 1] || '')).trim(), (lines[i] + ' ' + (lines[i + 1] || '') + ' ' + (lines[i + 2] || '')).trim()];\n    for (const l of cands) {\n      if (l.length < 10 || l.length > 160) continue;\n      if (!/\\d/.test(l)) continue;\n      if (!(NG_STATES_RE.test(l) || ADDR_KW.test(l))) continue;\n      if (/@|\\]\\(|https?:/.test(l)) continue;\n      return l.slice(0, 160);\n    }\n  }\n  return '';\n}\nfunction orderedPages(preferred, homepageFirst) {\n  const out = [];\n  if (homepageFirst && pageObjs.length) out.push(pageObjs[0]);\n  for (const p of preferred) if (out.indexOf(p) === -1) out.push(p);\n  for (const p of pageObjs) if (out.indexOf(p) === -1) out.push(p);\n  return out;\n}\nconst aboutPages = pageObjs.filter(p => /about|company/i.test(p.url) && !/contact|team/i.test(p.url));\nlet aboutText = '';\nfor (const p of orderedPages(aboutPages, true)) { const s = firstGoodSentence(p.md); if (s) { aboutText = s; break; } }\nconst addrPages = pageObjs.filter(p => /contact|about|company/i.test(p.url));\nlet addressText = '';\nfor (const p of orderedPages(addrPages, true)) { const a = addressLine(p.md) || addressLine(p.raw || ''); if (a) { addressText = a; break; } }\n\nfunction keep(existing, discovered) {\n  const cur = String(existing || '').trim();\n  if (cur) return cur;\n  return discovered || '';\n}\n\nconst email = keep(lead.public_email, pool[0] || '');\nlet phone = keep(lead.public_phone, foundPhones[0] || '');\nif (phone && phone.startsWith('+') && !String(lead.public_phone || '').trim()) phone = \"'\" + phone;\nconst website = keep(lead.public_website, lead.enrich_site || '');\nconst linkedin = keep(lead.linkedin_url, foundLi[0] || '');\nconst ig = keep(lead.instagram_username, foundIg[0] || '');\nconst xUser = keep(lead.x_username, foundX[0] || '');\n\nconst filled = [];\nif (!String(lead.public_email || '').trim() && email) filled.push('email');\nif (!String(lead.public_phone || '').trim() && phone) filled.push('phone');\nif (!String(lead.public_website || '').trim() && website) filled.push('website');\nif (!String(lead.linkedin_url || '').trim() && linkedin) filled.push('linkedin');\nif (!String(lead.instagram_username || '').trim() && ig) filled.push('instagram');\nif (!String(lead.x_username || '').trim() && xUser) filled.push('x');\n\nconst existingNotes = String(lead.notes || '').trim();\nconst noteBits = [\n  existingNotes,\n  filled.length ? ('crawl4ai_filled=' + filled.join(',')) : 'crawl4ai_no_new_fields',\n  pageNotes.length ? ('crawl_flags=' + pageNotes.join(',')) : '',\n  aboutText && existingNotes.indexOf('about=') === -1 ? ('about=' + aboutText) : '',\n  addressText && existingNotes.indexOf('address_found=') === -1 ? ('address_found=' + addressText) : ''\n].filter(Boolean);\n\nreturn [{\n  json: {\n    ...lead,\n    public_email: email,\n    public_phone: phone,\n    public_website: website,\n    linkedin_url: linkedin,\n    instagram_username: ig,\n    x_username: xUser,\n    email_status: email && !String(lead.public_email || '').trim() ? 'unverified' : (lead.email_status || ''),\n    notes: noteBits.join(' | '),\n    enrich_urls: undefined,\n    enrich_site: undefined,\n    _needs_email: undefined,\n    _needs_phone: undefined,\n    _needs_website: undefined,\n    _needs_linkedin: undefined,\n    _needs_instagram: undefined,\n    _needs_x: undefined\n  }\n}];"
+        "jsCode": "const row = $('Loop Enrich Rows').item.json;\nconst resp = $input.first().json || {};\nconst results = Array.isArray(resp.results) ? resp.results : (resp.result ? [resp.result] : []);\nconst supRows = $('Read Suppression').all().map(r => r.json).filter(r => r && r.entry_key);\nconst supEmails = new Set();\nconst supDomains = new Set();\nfor (const s of supRows) {\n  const k = String(s.entry_key || '').trim().toLowerCase();\n  if (String(s.entry_type || '').toLowerCase() === 'email') supEmails.add(k);\n  else if (k) supDomains.add(k.replace(/^www\\./, ''));\n}\nconst isSupDom = d => { for (const x of supDomains) { if (d === x || d.endsWith('.' + x)) return true; } return false; };\n\nlet combinedText = '';\nlet allLinks = [];\nfor (const res of results) {\n  if (!res || res.success === false) continue;\n  const md = typeof res.markdown === 'string' ? res.markdown : (res.markdown?.raw_markdown || res.markdown?.fit_markdown || '');\n  const html = typeof res.html === 'string' ? res.html : (typeof res.cleaned_html === 'string' ? res.cleaned_html : '');\n  combinedText += '\\n--- PAGE: ' + (res.url || '') + ' ---\\n' + md.slice(0, 6000) + '\\n';\n  const extLinks = res.links?.external || [];\n  const intLinks = res.links?.internal || [];\n  for (const l of [...extLinks, ...intLinks]) {\n    if (l?.href) allLinks.push(String(l.href));\n  }\n  const hrefMatches = (html + '\\n' + md).match(/https?:\\/\\/[^\\s\"'<>)\\]]+/gi) || [];\n  allLinks.push(...hrefMatches);\n}\n\nconst blob = combinedText + '\\n' + allLinks.join('\\n');\nconst host = String(row.website_host || '').toLowerCase();\nconst junkEmailDom = /(sentry\\.io|wixpress\\.com|example\\.com|yourdomain\\.com|wordpress\\.org|w3\\.org|schema\\.org|googleapis\\.com|gravatar\\.com|cloudflare\\.com|png|jpg|jpeg|webp|svg)$/i;\nconst roleRe = /^(info|sales|contact|hello|support|admin|office|enquiries|inquiries|projects|team|hr|careers|media|press|customercare|help|complaints|service|billing|feedback|webmaster|noreply|no-reply|legal|compliance|privacy|investor)@/;\n\nconst rawEmails = Array.from(new Set((blob.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/g) || []).map(e => e.toLowerCase())));\nconst goodEmails = rawEmails.filter(e => {\n  const dom = e.split('@')[1] || '';\n  if (!dom || junkEmailDom.test(dom) || junkEmailDom.test(e)) return false;\n  if (supEmails.has(e) || isSupDom(dom)) return false;\n  if (/\\.(gov|edu)\\.ng$/i.test(dom)) return false;\n  return true;\n});\n\nfunction emailRank(e) {\n  const dom = e.split('@')[1] || '';\n  const sameHost = host && (dom === host || dom.endsWith('.' + host) || host.endsWith('.' + dom));\n  const isRole = roleRe.test(e);\n  return (sameHost ? 10 : 0) + (isRole ? 0 : 5);\n}\ngoodEmails.sort((a, b) => emailRank(b) - emailRank(a));\n\nlet bestEmail = row.public_email || '';\nlet emailType = row.email_type || '';\nlet emailStatus = row.email_status || '';\nif (goodEmails.length) {\n  const cand = goodEmails[0];\n  if (!bestEmail || emailRank(cand) > emailRank(bestEmail)) {\n    bestEmail = cand;\n    emailType = roleRe.test(cand) ? 'role' : 'direct';\n    emailStatus = 'unchecked';\n  }\n}\n\nconst phoneMatches = combinedText.match(/(?:\\+?234[\\s.-]?[789]\\d{2}[\\s.-]?\\d{3}[\\s.-]?\\d{4}|0[789]\\d{2}[\\s.-]?\\d{3}[\\s.-]?\\d{4}|\\+?234[\\s.-]?[12][\\s.-]?\\d{3}[\\s.-]?\\d{4})/g) || [];\nlet bestPhone = row.public_phone || '';\nif (!bestPhone && phoneMatches.length) {\n  for (const pm of phoneMatches) {\n    const d = pm.replace(/[^\\d+]/g, '');\n    let clean = '';\n    if (/^\\+234[789]\\d{9}$/.test(d)) clean = d;\n    else if (/^234[789]\\d{9}$/.test(d)) clean = '+' + d;\n    else if (/^0[789]\\d{9}$/.test(d)) clean = '+234' + d.slice(1);\n    else if (/^\\+234[12]\\d{7,8}$/.test(d)) clean = d;\n    if (clean) { bestPhone = \"'\" + clean; break; }\n  }\n}\n\nconst themeJunkRe = /(qode|qodeinteractive|elementor|wordpress|wix|squarespace|shopify|webflow|colorlib|envato|themeforest|wpbeginner|yoast|hubspot|mailchimp|google|facebook\\.com\\/sharer|twitter\\.com\\/intent|linkedin\\.com\\/share)/i;\nconst cleanLinks = Array.from(new Set(allLinks)).filter(u => !themeJunkRe.test(u));\n\nlet li = row.linkedin_url || '';\nif (!li) {\n  const m = cleanLinks.find(u => /https?:\\/\\/([a-z]+\\.)?linkedin\\.com\\/company\\/[a-zA-Z0-9_-]+/i.test(u));\n  if (m) li = m.split('?')[0].replace(/\\/+$/, '');\n}\nlet ig = row.instagram_username || '';\nif (!ig) {\n  const m = cleanLinks.find(u => /https?:\\/\\/(www\\.)?instagram\\.com\\/([a-zA-Z0-9_.]+)/i.test(u));\n  if (m) {\n    const handle = m.match(/instagram\\.com\\/([a-zA-Z0-9_.]+)/i)?.[1] || '';\n    if (handle && !['p','reel','explore','accounts','stories'].includes(handle.toLowerCase())) ig = '@' + handle.replace(/^@/, '');\n  }\n}\nlet xh = row.x_username || '';\nif (!xh) {\n  const m = cleanLinks.find(u => /https?:\\/\\/(www\\.)?(twitter|x)\\.com\\/([a-zA-Z0-9_]+)/i.test(u));\n  if (m) {\n    const handle = m.match(/(?:twitter|x)\\.com\\/([a-zA-Z0-9_]+)/i)?.[1] || '';\n    if (handle && !['share','intent','home','search','hashtag','i'].includes(handle.toLowerCase())) xh = '@' + handle.replace(/^@/, '');\n  }\n}\n\nconst dmText = combinedText.replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 10000);\nconst needsDmLlm = Boolean(dmText.length >= 250 && (!row.contact_first_name || !row.company_about));\n\nreturn [{\n  json: {\n    lead_id: row.lead_id,\n    organization_name: row.organization_name,\n    public_website: row.public_website,\n    contact_first_name: row.contact_first_name,\n    contact_last_name: row.contact_last_name,\n    contact_role: row.contact_role,\n    contact_linkedin_url: row.contact_linkedin_url,\n    public_email: bestEmail,\n    email_type: emailType,\n    email_status: emailStatus,\n    public_phone: bestPhone,\n    linkedin_url: li,\n    instagram_username: ig,\n    x_username: xh,\n    company_about: row.company_about,\n    _needs_dm_llm: needsDmLlm,\n    _dm_text: dmText\n  }\n}];"
       },
       "notes": "Why Code: deterministic regex extraction of email/phone/social from Crawl4AI markdown; fill blanks only."
     },
@@ -214,19 +248,123 @@
           "value": "leads"
         },
         "columns": {
-          "mappingMode": "autoMapInputData",
+          "mappingMode": "defineBelow",
           "matchingColumns": [
             "lead_id"
           ],
-          "value": {},
-          "schema": []
+          "value": {
+            "company_about": "={{ $json.company_about || '' }}",
+            "contact_first_name": "={{ $json.contact_first_name || '' }}",
+            "contact_last_name": "={{ $json.contact_last_name || '' }}",
+            "contact_linkedin_url": "={{ $json.contact_linkedin_url || '' }}",
+            "contact_role": "={{ $json.contact_role || '' }}",
+            "email_status": "={{ $json.email_status || '' }}",
+            "email_type": "={{ $json.email_type || '' }}",
+            "enriched_at": "={{ $now.toISO() }}",
+            "instagram_username": "={{ $json.instagram_username || '' }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "linkedin_url": "={{ $json.linkedin_url || '' }}",
+            "public_email": "={{ $json.public_email || '' }}",
+            "public_phone": "={{ $json.public_phone || '' }}",
+            "x_username": "={{ $json.x_username || '' }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "lead_id",
+              "id": "lead_id",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "contact_first_name",
+              "id": "contact_first_name",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "contact_last_name",
+              "id": "contact_last_name",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "contact_role",
+              "id": "contact_role",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "contact_linkedin_url",
+              "id": "contact_linkedin_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "public_email",
+              "id": "public_email",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "email_type",
+              "id": "email_type",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "email_status",
+              "id": "email_status",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "public_phone",
+              "id": "public_phone",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "linkedin_url",
+              "id": "linkedin_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "instagram_username",
+              "id": "instagram_username",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "x_username",
+              "id": "x_username",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "company_about",
+              "id": "company_about",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "displayName": "enriched_at",
+              "id": "enriched_at",
+              "type": "string"
+            }
+          ]
         },
         "options": {
           "cellFormat": "USER_ENTERED"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -274,44 +412,51 @@
             "source_url": "crawl4ai://enrich",
             "items_found": "0",
             "status": "ok_no_candidates",
-            "notes": "={{ $json.notes || \"\" }}"
+            "notes": "={{ $json.notes || '' }}",
+            "workflow": "ecoWise Crawl4AI Enrich"
           },
           "schema": [
             {
-              "id": "date_run",
+              "canBeUsedToMatch": true,
               "displayName": "date_run",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "date_run",
+              "type": "string"
             },
             {
-              "id": "source_name",
+              "canBeUsedToMatch": true,
+              "displayName": "workflow",
+              "id": "workflow",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
               "displayName": "source_name",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_name",
+              "type": "string"
             },
             {
-              "id": "source_url",
+              "canBeUsedToMatch": true,
               "displayName": "source_url",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "source_url",
+              "type": "string"
             },
             {
-              "id": "items_found",
+              "canBeUsedToMatch": true,
               "displayName": "items_found",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "items_found",
+              "type": "string"
             },
             {
-              "id": "status",
+              "canBeUsedToMatch": true,
               "displayName": "status",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "status",
+              "type": "string"
             },
             {
-              "id": "notes",
+              "canBeUsedToMatch": true,
               "displayName": "notes",
-              "type": "string",
-              "canBeUsedToMatch": true
+              "id": "notes",
+              "type": "string"
             }
           ]
         },
@@ -321,6 +466,259 @@
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "4bd7f491-bc1d-42f5-982b-14df4495f36f",
+      "name": "On Orchestrator Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "runId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f869773a-e4b2-480e-a4ca-b9bdd2d043ed",
+      "name": "Read Suppression",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        660,
+        160
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "options": {},
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "suppression"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "f109c314-8e97-4bf8-85fb-bf8ea784ff69",
+      "name": "Needs Decision-Maker LLM?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dm-llm",
+              "leftValue": "={{ $json._needs_dm_llm }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6c5f5ef3-2dd1-4374-aa93-d5d9731e7296",
+      "name": "Gemini Enrich Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        400
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite-preview",
+        "options": {
+          "maxOutputTokens": 2048,
+          "temperature": 0.1
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REDACTED",
+          "name": "GeminiFreeTier"
+        }
+      }
+    },
+    {
+      "id": "d043405f-0417-4916-8268-bf9ca25cc822",
+      "name": "DM Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "autoFix": true,
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"contact_first_name\":{\"type\":\"string\"},\"contact_last_name\":{\"type\":\"string\"},\"contact_role\":{\"type\":\"string\"},\"contact_linkedin_url\":{\"type\":\"string\"},\"direct_email\":{\"type\":\"string\"},\"company_about\":{\"type\":\"string\"}},\"required\":[\"company_about\"]}",
+        "schemaType": "manual"
+      }
+    },
+    {
+      "id": "1a4fc5e2-0db0-419a-a699-8ec625f81017",
+      "name": "Extract Decision Maker",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You extract a literal named decision-maker and a clean one-sentence company summary from crawled company website text for a Nigerian solar business.\n\nRULES:\n- ONLY return contact_first_name, contact_last_name, contact_role, contact_linkedin_url, or direct_email if literally written on the crawled pages. Prefer CEO, Managing Director, Founder, Head of Projects, Commercial Director, or Business Development Lead.\n- If no named person is written on the page, return empty strings for all contact fields. NEVER invent names or emails.\n- Write company_about as ONE crisp, factual sentence (max 160 chars, no em-dashes) describing what this company actually does in solar/energy.",
+              "type": "SystemMessagePromptTemplate"
+            }
+          ]
+        },
+        "promptType": "define",
+        "text": "={{ 'Organization: ' + $json.organization_name + '\\nWebsite: ' + $json.public_website + '\\n\\nCRAWLED PAGES:\\n' + $json._dm_text }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "a508a0de-35a4-4dd6-bcad-e6c5850512bb",
+      "name": "Merge Enrich Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const base = $('Extract Contacts From Crawl').item.json;\nconst llmOut = $input.first().json.output || $input.first().json || {};\nconst corpus = String(base._dm_text || '').toLowerCase();\n\nlet first = base.contact_first_name || '';\nlet last = base.contact_last_name || '';\nlet role = base.contact_role || '';\nlet cLi = base.contact_linkedin_url || '';\n\nif (!first && llmOut.contact_first_name) {\n  const cf = String(llmOut.contact_first_name).trim();\n  const cl = String(llmOut.contact_last_name || '').trim();\n  if (cf.length >= 2 && cf.length <= 40 && corpus.includes(cf.toLowerCase())) {\n    first = cf;\n    if (cl && corpus.includes(cl.toLowerCase())) last = cl;\n    role = String(llmOut.contact_role || '').trim().slice(0, 80);\n  }\n}\nif (!cLi && llmOut.contact_linkedin_url && /linkedin\\.com\\/in\\//i.test(String(llmOut.contact_linkedin_url)) && corpus.includes(String(llmOut.contact_linkedin_url).toLowerCase().replace(/^https?:\\/\\/(www\\.)?/, ''))) {\n  cLi = String(llmOut.contact_linkedin_url).trim();\n}\n\nlet email = base.public_email || '';\nlet emailType = base.email_type || '';\nlet emailStatus = base.email_status || '';\nif (llmOut.direct_email) {\n  const de = String(llmOut.direct_email).trim().toLowerCase();\n  const isRole = /^(info|sales|contact|hello|support|admin|office|enquiries|inquiries|projects|team|hr|careers|media|press)@/.test(de);\n  if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(de) && corpus.includes(de) && (!email || (emailType === 'role' && !isRole))) {\n    email = de;\n    emailType = isRole ? 'role' : 'direct';\n    emailStatus = 'unchecked';\n  }\n}\n\nconst about = base.company_about || String(llmOut.company_about || '').replace(/[\\u2013\\u2014]/g, '-').replace(/\\s+/g, ' ').trim().slice(0, 220);\n\nreturn [{\n  json: {\n    ...base,\n    contact_first_name: first,\n    contact_last_name: last,\n    contact_role: role,\n    contact_linkedin_url: cLi,\n    public_email: email,\n    email_type: emailType,\n    email_status: emailStatus,\n    company_about: about\n  }\n}];"
+      }
+    },
+    {
+      "id": "32dd2278-fd46-419f-b8f9-74fab92caf1c",
+      "name": "Log Enrich Complete",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1600,
+        40
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "date_run",
+              "id": "date_run",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "workflow",
+              "id": "workflow",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "source_name",
+              "id": "source_name",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "source_url",
+              "id": "source_url",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "items_found",
+              "id": "items_found",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "status",
+              "id": "status",
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "displayName": "notes",
+              "id": "notes",
+              "type": "string"
+            }
+          ],
+          "value": {
+            "date_run": "={{ $now.toISO() }}",
+            "items_found": "={{ String($('Select Leads Needing Enrichment').all().filter(i => i.json && i.json.lead_id).length) }}",
+            "notes": "enriched_batch_complete",
+            "source_name": "Crawl4AI Enrichment",
+            "source_url": "crawl4ai://enrich",
+            "status": "ok",
+            "workflow": "ecoWise Crawl4AI Enrich"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1W_d1GdkVrR5Q7jX-9HZpc4C_70WPrFsasRd0DJ-g1D4"
+        },
+        "operation": "append",
+        "options": {},
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "sources_log"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REDACTED",
           "name": "Google Sheets account"
         }
       }
@@ -343,17 +741,6 @@
         [
           {
             "node": "Read Leads",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Leads": {
-      "main": [
-        [
-          {
-            "node": "Select Leads Needing Enrichment",
             "type": "main",
             "index": 0
           }
@@ -400,17 +787,6 @@
         ]
       ]
     },
-    "Extract Contacts From Crawl": {
-      "main": [
-        [
-          {
-            "node": "Upsert Enriched Lead",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Upsert Enriched Lead": {
       "main": [
         [
@@ -426,7 +802,7 @@
       "main": [
         [
           {
-            "node": "Enrichment Complete",
+            "node": "Log Enrich Complete",
             "type": "main",
             "index": 0
           }
@@ -439,16 +815,161 @@
           }
         ]
       ]
+    },
+    "On Orchestrator Call": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads": {
+      "main": [
+        [
+          {
+            "node": "Read Suppression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Suppression": {
+      "main": [
+        [
+          {
+            "node": "Select Leads Needing Enrichment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Contacts From Crawl": {
+      "main": [
+        [
+          {
+            "node": "Needs Decision-Maker LLM?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Decision-Maker LLM?": {
+      "main": [
+        [
+          {
+            "node": "Extract Decision Maker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Enriched Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Enrich Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Decision Maker",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "DM Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DM Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract Decision Maker",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Decision Maker": {
+      "main": [
+        [
+          {
+            "node": "Merge Enrich Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Enrich Fields": {
+      "main": [
+        [
+          {
+            "node": "Upsert Enriched Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Enrich Complete": {
+      "main": [
+        [
+          {
+            "node": "Enrichment Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "availableInMCP": true
-  },
-  "meta": {
-    "aiBuilderAssisted": true,
-    "builderVariant": "mcp"
-  },
-  "nodeGroups": [],
-  "tags": []
+  "nodeGroups": [
+    {
+      "id": "11e2f405-25cb-43bd-bde0-59865f2b969e",
+      "name": "Select Enrichment Queue",
+      "nodeNames": [
+        "Read Config",
+        "Read Leads",
+        "Read Suppression",
+        "Select Leads Needing Enrichment"
+      ],
+      "description": "Read config, leads, and suppression list, then pick un-enriched leads by tier priority."
+    },
+    {
+      "id": "1ebc60bc-fbc7-4150-9aab-0880ba70374e",
+      "name": "Crawl & Regex Extract",
+      "nodeNames": [
+        "Crawl4AI Deep Fetch",
+        "Extract Contacts From Crawl"
+      ],
+      "description": "Crawl company pages via Crawl4AI and extract deterministic emails, phones, and socials."
+    },
+    {
+      "id": "3ecc6e8d-c8af-498d-8cd7-0edcdcfc5458",
+      "name": "Decision-Maker Extraction",
+      "nodeNames": [
+        "Extract Decision Maker",
+        "Gemini Enrich Model",
+        "DM Output Parser",
+        "Merge Enrich Fields"
+      ],
+      "description": "Extract literal named decision-maker and company summary via Gemini when missing."
+    }
+  ]
 }
